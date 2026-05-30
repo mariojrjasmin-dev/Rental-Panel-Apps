@@ -433,19 +433,28 @@ export default function CarDetailScreen() {
             // GUEST MODE (Apple 5.1.1(v)): browsing the car is free; booking
             // requires an account. Show a friendly prompt instead of silently
             // navigating to the booking screen which would 401 on /bookings.
+            // Alert is resolved dynamically from react-native so a Hermes
+            // minifier tree-shake ("Property 'Alert' doesn't exist") cannot
+            // crash this handler. Same defensive pattern as offerBiometricEnable.
             if (!user) {
-              Alert.alert(
-                tr('signInToBookTitle'),
-                tr('signInToBookMsg'),
-                [
-                  { text: tr('cancel') || 'Cancel', style: 'cancel' },
-                  {
-                    text: tr('signIn'),
-                    style: 'default',
-                    onPress: () => router.push('/(auth)/login'),
-                  },
-                ],
-              );
+              try {
+                // eslint-disable-next-line @typescript-eslint/no-var-requires
+                const RN = require('react-native');
+                const NativeAlert = (RN && RN.Alert) || (typeof Alert !== 'undefined' ? Alert : null);
+                const title = tr('signInToBookTitle');
+                const msg = tr('signInToBookMsg');
+                if (NativeAlert && typeof NativeAlert.alert === 'function') {
+                  NativeAlert.alert(title, msg, [
+                    { text: tr('cancel') || 'Cancel', style: 'cancel' },
+                    { text: tr('signIn'), style: 'default', onPress: () => router.push('/(auth)/login') },
+                  ]);
+                } else {
+                  // Fallback: jump straight to login if Alert is unavailable.
+                  router.push('/(auth)/login');
+                }
+              } catch {
+                router.push('/(auth)/login');
+              }
               return;
             }
             router.push({ pathname: '/booking', params: { carId: car.id } });

@@ -124,15 +124,28 @@ export default function LoginScreen() {
     // Web flow: use Emergent's hosted Google OAuth, which redirects back to
     // our app with a session token that we exchange via /api/auth/google/session.
     // Native iOS/Android: native Google SDK requires per-app OAuth client IDs
-    // that aren't provisioned yet — show a friendly message and direct users
-    // to Sign in with Apple (iOS) or email/password.
+    // that aren't provisioned yet — show a friendly message instead. We
+    // resolve Alert dynamically from react-native so a Hermes minifier
+    // tree-shake of the binding ("Property 'Alert' doesn't exist") cannot
+    // crash this handler. Same defensive pattern as offerBiometricEnable.
     if (Platform.OS !== 'web') {
-      Alert.alert(
-        t('continueWithGoogle'),
-        Platform.OS === 'ios'
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-var-requires
+        const RN = require('react-native');
+        const NativeAlert = (RN && RN.Alert) || (typeof Alert !== 'undefined' ? Alert : null);
+        const title = t('continueWithGoogle');
+        const message = Platform.OS === 'ios'
           ? 'For now, please use Sign in with Apple, or sign in with your email and password. Google Sign-In on iOS is coming soon.'
-          : 'Please sign in with your email and password. Google Sign-In on Android is coming soon.',
-      );
+          : 'Please sign in with your email and password. Google Sign-In on Android is coming soon.';
+        if (NativeAlert && typeof NativeAlert.alert === 'function') {
+          NativeAlert.alert(title, message);
+        } else {
+          // Fallback: surface in the in-page error banner.
+          setError(message);
+        }
+      } catch (e: any) {
+        setError(e?.message || 'Google Sign-In is not available on this device yet.');
+      }
       return;
     }
     if (typeof window !== 'undefined') {
