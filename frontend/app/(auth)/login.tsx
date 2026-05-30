@@ -320,6 +320,20 @@ export default function LoginScreen() {
           <TouchableOpacity testID="go-to-register" onPress={() => router.push('/(auth)/register')} style={styles.linkBtn}>
             <Text style={styles.linkText}>{t('noAccountYet')} <Text style={styles.linkBold}>{t('signUp')}</Text></Text>
           </TouchableOpacity>
+
+          {/* Browse-as-guest escape hatch. Required so unauthenticated users
+              who landed on the login screen (e.g. by tapping "Sign In" from
+              home) can back out without creating an account. Apple App
+              Store 5.1.1(v) — registration may not be required to browse. */}
+          <TouchableOpacity
+            testID="browse-vehicles-button"
+            onPress={() => router.replace('/(tabs)/home')}
+            style={styles.browseBtn}
+            activeOpacity={0.7}
+          >
+            <Ionicons name="car-sport-outline" size={18} color="#0A0A0A" />
+            <Text style={styles.browseBtnText}>{t('browseVehicles')}</Text>
+          </TouchableOpacity>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -356,6 +370,16 @@ const styles = StyleSheet.create({
   googleBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: '#F5F5F5', borderRadius: 50, paddingVertical: 16, borderWidth: 1, borderColor: '#E5E5E5', gap: 10, marginTop: 10 },
   googleBtnText: { fontSize: 16, fontWeight: '600', color: '#0A0A0A' },
   linkBtn: { alignItems: 'center', marginTop: 8 },
+  // "Browse Vehicles" escape hatch — lets guests back out of the login
+  // screen without creating an account. Uses an outlined neutral style so
+  // it doesn't compete visually with the primary Sign In / SSO buttons.
+  browseBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    gap: 8, marginTop: 14, paddingVertical: 14, paddingHorizontal: 18,
+    borderRadius: 50, borderWidth: 1.5, borderColor: '#E5E5E5',
+    backgroundColor: '#FFFFFF',
+  },
+  browseBtnText: { fontSize: 15, fontWeight: '700', color: '#0A0A0A' },
   linkText: { fontSize: 15, color: '#666' },
   linkBold: { color: '#FF3B30', fontWeight: '700' },
 });

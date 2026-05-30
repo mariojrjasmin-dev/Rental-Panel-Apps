@@ -135,7 +135,9 @@ export default function ProfileScreen() {
     setLoggingOut(true);
     try {
       await logout();
-      router.replace('/(auth)/login');
+      // After sign-out, return to the public home screen so the user stays
+      // in guest mode and can keep browsing vehicles (Apple 5.1.1(v)).
+      router.replace('/(tabs)/home');
     } catch (e) {
       console.log('Logout error:', e);
       setLoggingOut(false);
@@ -188,11 +190,12 @@ export default function ProfileScreen() {
         }),
       });
       if (res.status === 200) {
-        // Clear local state, then sign out + navigate to login.
+        // Clear local state, then sign out + return to the public home so
+        // the user can keep browsing as a guest (Apple 5.1.1(v)).
         setDeleteModalVisible(false);
         Alert.alert(t('deleteAccountSuccess'), t('deleteAccountSuccessMsg'));
         try { await logout(); } catch {}
-        router.replace('/(auth)/login');
+        router.replace('/(tabs)/home');
         return;
       }
       // Map backend errors to localized strings.

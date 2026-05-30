@@ -1091,6 +1091,10 @@ export default function BookingScreen() {
           const _dropoffLocStr = safe(selectedDropoff?.name) || '—';
           const _paymentStr = paymentMethod === 'stripe' ? String(tr('card') || 'Card') : String(tr('cash') || 'Cash');
           const _totalStr = `$${Number(grandTotal) || 0}`;
+          const _depositAmt = Number(car?.deposit) || 0;
+          const _depositStr = `$${_depositAmt.toFixed(2)}`;
+          const _depositLabelStr = String(tr('refundableDepositLabel') || 'Refundable Deposit');
+          const _depositHintStr = String(tr('refundableDepositHint') || 'Collected at pickup. Refunded at drop-off if no damages or extras owed.');
           const _titleStr = String(tr('confirmYourBooking') || 'Confirm your booking');
           const _subStr = String(tr('confirmYourBookingSub') || 'Please review your reservation details before confirming.');
           const _pickupLabelStr = String(tr('pickupDate') || 'Pickup Date');
@@ -1138,6 +1142,20 @@ export default function BookingScreen() {
                   <Text style={styles.confirmTotalLabel}>{_totalLabelStr}</Text>
                   <Text style={styles.confirmTotalValue}>{_totalStr}</Text>
                 </View>
+
+                {/* Refundable security deposit — shown separately, NOT included
+                    in the grand total. Matches the receipt PDF and the receipt
+                    screen so customers always see the full cash-flow picture. */}
+                {_depositAmt > 0 && (
+                  <View style={styles.confirmDepositBox}>
+                    <View style={styles.confirmDepositRow}>
+                      <Ionicons name="shield-checkmark-outline" size={16} color="#0a3d80" />
+                      <Text style={styles.confirmDepositLabel}>{_depositLabelStr}</Text>
+                      <Text style={styles.confirmDepositValue}>{_depositStr}</Text>
+                    </View>
+                    <Text style={styles.confirmDepositHint}>{_depositHintStr}</Text>
+                  </View>
+                )}
 
                 <View style={styles.confirmActions}>
                   <TouchableOpacity
@@ -1288,6 +1306,14 @@ const styles = StyleSheet.create({
   confirmTotalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 12, marginTop: 4 },
   confirmTotalLabel: { fontSize: 16, fontWeight: '900', color: '#0A0A0A' },
   confirmTotalValue: { fontSize: 24, fontWeight: '900', color: '#FF3B30' },
+  // Refundable deposit shown inside the confirm-booking modal. Visually
+  // distinct from the grand total so customers understand it is collected
+  // separately at pickup and not part of the charge.
+  confirmDepositBox: { backgroundColor: '#EAF3FF', borderColor: '#0a84ff', borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, marginTop: 6 },
+  confirmDepositRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start' },
+  confirmDepositLabel: { flex: 1, fontSize: 12, fontWeight: '800', color: '#0a3d80', marginLeft: 6, letterSpacing: 0.3 },
+  confirmDepositValue: { fontSize: 14, fontWeight: '900', color: '#0a3d80' },
+  confirmDepositHint: { fontSize: 11, color: '#1d4f8f', marginTop: 4, lineHeight: 15 },
   confirmActions: { flexDirection: 'row', gap: 10, marginTop: 8 },
   confirmCancelBtn: { flex: 1, paddingVertical: 14, borderRadius: 50, backgroundColor: '#F5F5F5', alignItems: 'center', justifyContent: 'center' },
   confirmCancelBtnText: { fontSize: 15, fontWeight: '800', color: '#0A0A0A' },

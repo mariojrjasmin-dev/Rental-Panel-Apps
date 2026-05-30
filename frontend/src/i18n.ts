@@ -38,6 +38,9 @@ const translations = {
     backToHome: 'Back to Home',
     guestHello: 'Welcome to Dams Rent A Car',
     dangerZone: 'DANGER ZONE',
+    refundableDepositLabel: 'Refundable Deposit',
+    refundableDepositHint: 'Collected at pickup. Refunded at drop-off if no damages or extras are owed.',
+    browseVehicles: 'Browse Vehicles',
 
     // ---- Tabs ----
     tabHome: 'Home',
@@ -261,6 +264,9 @@ const translations = {
     backToHome: 'Volver al inicio',
     guestHello: 'Bienvenido a Dams Rent A Car',
     dangerZone: 'ZONA DE PELIGRO',
+    refundableDepositLabel: 'Depósito Reembolsable',
+    refundableDepositHint: 'Se cobra en la recogida. Se reembolsa en la devolución si no hay daños ni extras pendientes.',
+    browseVehicles: 'Ver Vehículos',
 
     // ---- Tabs ----
     tabHome: 'Inicio',
