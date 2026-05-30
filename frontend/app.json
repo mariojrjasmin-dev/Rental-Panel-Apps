@@ -11,8 +11,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.damsrentacar.app",
-      "buildNumber": "24",
-      "usesAppleSignIn": true,
+      "buildNumber": "25",
       "infoPlist": {
         "NSCameraUsageDescription": "Take photos of cars for listings",
         "NSPhotoLibraryUsageDescription": "Select car photos from gallery",
@@ -66,7 +65,6 @@
       "expo-localization",
       "expo-secure-store",
       "expo-web-browser",
-      "expo-apple-authentication",
       [
         "expo-location",
         {

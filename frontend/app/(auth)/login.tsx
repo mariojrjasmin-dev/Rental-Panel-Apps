@@ -293,16 +293,23 @@ export default function LoginScreen() {
             </TouchableOpacity>
           )}
 
+          {/* ──────────────────────────────────────────────────────────────
+              SSO buttons (Apple + Google) are TEMPORARILY DISABLED while we
+              finalize Apple Developer Portal capabilities & Google OAuth
+              client provisioning. The handler functions above are kept
+              intact so we can re-enable everything by simply un-commenting
+              this block once Sign in with Apple + Google native SDK are
+              ready. Without any third-party login the app no longer
+              triggers Apple App Store guideline 4.8 (which only applies
+              when a 3rd-party login service is offered), so email +
+              password is sufficient for submission.
+
           <View style={styles.divider}>
             <View style={styles.dividerLine} />
             <Text style={styles.dividerText}>{t('or').toLowerCase()}</Text>
             <View style={styles.dividerLine} />
           </View>
 
-          {/* Sign in with Apple — REQUIRED on iOS by App Store guideline 4.8
-              whenever any other social/third-party login is offered. The
-              button shows ONLY on iOS devices where the native module is
-              available; never on Android/web (handled by appleAvailable). */}
           {appleAvailable && (
             <TouchableOpacity
               testID="apple-login-button"
@@ -322,13 +329,11 @@ export default function LoginScreen() {
             </TouchableOpacity>
           )}
 
-          {/* Google Sign-In — web uses Emergent's hosted OAuth flow; native
-              iOS/Android shows a friendly message until per-app OAuth client
-              IDs are provisioned. */}
           <TouchableOpacity testID="google-login-button" style={styles.googleBtn} activeOpacity={0.7} onPress={handleGoogleSignIn}>
             <Ionicons name="logo-google" size={20} color="#0A0A0A" />
             <Text style={styles.googleBtnText}>{t('continueWithGoogle')}</Text>
           </TouchableOpacity>
+          ────────────────────────────────────────────────────────────── */}
 
           <TouchableOpacity testID="go-to-register" onPress={() => router.push('/(auth)/register')} style={styles.linkBtn}>
             <Text style={styles.linkText}>{t('noAccountYet')} <Text style={styles.linkBold}>{t('signUp')}</Text></Text>
