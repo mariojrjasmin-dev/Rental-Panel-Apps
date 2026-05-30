@@ -429,7 +429,27 @@ export default function CarDetailScreen() {
           <Text style={styles.bottomPriceUnit}>per day</Text>
         </View>
         <TouchableOpacity testID="book-now-button" style={styles.bookBtn} activeOpacity={0.7}
-          onPress={() => router.push({ pathname: '/booking', params: { carId: car.id } })}>
+          onPress={() => {
+            // GUEST MODE (Apple 5.1.1(v)): browsing the car is free; booking
+            // requires an account. Show a friendly prompt instead of silently
+            // navigating to the booking screen which would 401 on /bookings.
+            if (!user) {
+              Alert.alert(
+                tr('signInToBookTitle'),
+                tr('signInToBookMsg'),
+                [
+                  { text: tr('cancel') || 'Cancel', style: 'cancel' },
+                  {
+                    text: tr('signIn'),
+                    style: 'default',
+                    onPress: () => router.push('/(auth)/login'),
+                  },
+                ],
+              );
+              return;
+            }
+            router.push({ pathname: '/booking', params: { carId: car.id } });
+          }}>
           <Text style={styles.bookBtnText}>{tr('bookNow')}</Text>
           <Ionicons name="arrow-forward" size={20} color="#FFF" />
         </TouchableOpacity>

@@ -10,6 +10,7 @@ import { t } from '../../src/i18n';
 import { isBiometricAvailable, isBiometricEnabled, disableBiometricLogin, enableBiometricLogin, type BiometricCheck } from '../../src/biometric';
 import { BACKEND_URL } from '../../src/config';
 import LegalLinks from '../../components/LegalLinks';
+import LoginRequiredCard from '../../components/LoginRequiredCard';
 import { useTheme } from '../../src/theme';
 
 export default function ProfileScreen() {
@@ -222,6 +223,14 @@ export default function ProfileScreen() {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.bg }]} edges={['top']}>
+      {!user ? (
+        // GUEST MODE (Apple 5.1.1(v)) — show login prompt for unauthenticated visitors.
+        <LoginRequiredCard
+          icon="person-circle-outline"
+          message={t('signInToProfile')}
+        />
+      ) : (
+      <>
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={[styles.content, { paddingBottom: bottomPad }]}
@@ -370,21 +379,34 @@ export default function ProfileScreen() {
           )}
         </View>
 
-        {/* Delete Account — App Store guideline 5.1.1(v).
-            Hidden for admin accounts (they must be removed by another admin
-            from the Admin Panel). */}
+        {/* ====================================================================
+            DANGER ZONE — App Store guideline 5.1.1(v) requires a clearly
+            discoverable "Delete Account" option. Apple's May 2026 review
+            flagged that the previous link styling was too subtle. This
+            section uses a labeled header, prominent red filled button, and
+            an explanatory subtitle so reviewers (and users) can find it
+            instantly. Hidden for admin accounts — those must be removed
+            from the Admin Panel for safety.
+            ==================================================================== */}
         {user?.role !== 'admin' && (
-          <Pressable
-            testID="delete-account-button"
-            onPress={openDeleteModal}
-            // @ts-ignore - onClick for web
-            onClick={openDeleteModal}
-            accessibilityRole="button"
-            style={({ pressed }) => [styles.dangerLink, { opacity: pressed ? 0.6 : 1 }]}
-          >
-            <Ionicons name="trash-outline" size={18} color={isDark ? '#FF6B6B' : '#B91C1C'} />
-            <Text style={[styles.dangerLinkText, { color: isDark ? '#FF6B6B' : '#B91C1C' }]}>{t('deleteAccount')}</Text>
-          </Pressable>
+          <View style={styles.dangerZone}>
+            <Text style={styles.dangerZoneLabel}>{t('dangerZone') || 'DANGER ZONE'}</Text>
+            <Text style={styles.dangerZoneSub}>
+              {t('deleteAccountWhatHappens') || "Permanently delete your account, bookings, reviews and personal data. This action cannot be undone."}
+            </Text>
+            <Pressable
+              testID="delete-account-button"
+              onPress={openDeleteModal}
+              // @ts-ignore - onClick for web
+              onClick={openDeleteModal}
+              accessibilityRole="button"
+              accessibilityLabel={t('deleteAccount')}
+              style={({ pressed }) => [styles.deleteAccountBtn, { opacity: pressed ? 0.85 : 1 }]}
+            >
+              <Ionicons name="trash" size={20} color="#FFFFFF" />
+              <Text style={styles.deleteAccountBtnText}>{t('deleteAccount')}</Text>
+            </Pressable>
+          </View>
         )}
       </ScrollView>
 
@@ -551,6 +573,8 @@ export default function ProfileScreen() {
           </ScrollView>
         </KeyboardAvoidingView>
       </Modal>
+      </>
+      )}
     </SafeAreaView>
   );
 }
@@ -585,6 +609,41 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   dangerLinkText: { fontSize: 14, fontWeight: '700', color: '#B91C1C' },
+  // ---- Prominent Danger Zone (Apple 5.1.1(v) — May 2026 reviewer feedback) ----
+  dangerZone: {
+    marginTop: 12,
+    marginBottom: 24,
+    padding: 18,
+    borderRadius: 16,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+  },
+  dangerZoneLabel: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#B91C1C',
+    letterSpacing: 1.2,
+    marginBottom: 8,
+  },
+  dangerZoneSub: {
+    fontSize: 13,
+    color: '#7F1D1D',
+    lineHeight: 19,
+    marginBottom: 14,
+  },
+  deleteAccountBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    backgroundColor: '#DC2626',
+    borderRadius: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 18,
+    minHeight: 48,
+  },
+  deleteAccountBtnText: { color: '#FFFFFF', fontSize: 15, fontWeight: '800', letterSpacing: 0.3 },
   bioCard: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#FAFAFA', borderRadius: 16, padding: 14, marginBottom: 16 },
   bioIconWrap: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   bioTitle: { fontSize: 15, fontWeight: '800', color: '#0A0A0A' },

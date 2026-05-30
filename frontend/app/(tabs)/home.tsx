@@ -156,12 +156,26 @@ export default function HomeScreen() {
     <SafeAreaView style={[styles.container, { backgroundColor: colors.bg }]} edges={['top']}>
       <View style={styles.topBar}>
         <View style={{ flex: 1 }}>
-          <Text style={styles.greeting}>{tr('welcomeNew')}{user?.name ? `, ${user.name}` : ''}</Text>
+          <Text style={styles.greeting}>{user?.name ? `${tr('welcomeNew')}, ${user.name}` : tr('guestHello')}</Text>
           <BrandLogo size="medium" containerStyle={styles.topLogo} />
         </View>
-        <TouchableOpacity testID="profile-avatar" style={styles.avatar} onPress={() => router.push('/(tabs)/profile')}>
-          <Ionicons name="person-circle" size={40} color={colors.text} />
-        </TouchableOpacity>
+        {user ? (
+          <TouchableOpacity testID="profile-avatar" style={styles.avatar} onPress={() => router.push('/(tabs)/profile')}>
+            <Ionicons name="person-circle" size={40} color={colors.text} />
+          </TouchableOpacity>
+        ) : (
+          // GUEST MODE: prominent Sign In CTA in the header so unauthenticated
+          // visitors always know how to log in. Required by App Store 5.1.1(v).
+          <TouchableOpacity
+            testID="guest-sign-in-btn"
+            style={styles.guestSignInBtn}
+            activeOpacity={0.7}
+            onPress={() => router.push('/(auth)/login')}
+          >
+            <Ionicons name="log-in-outline" size={16} color="#FFFFFF" />
+            <Text style={styles.guestSignInText}>{tr('signIn')}</Text>
+          </TouchableOpacity>
+        )}
       </View>
 
       <View style={[styles.searchContainer, { backgroundColor: colors.bgSubtle, borderColor: colors.border }]}>
@@ -286,6 +300,18 @@ const styles = StyleSheet.create({
   title: { fontSize: 22, fontWeight: '900', color: '#0A0A0A', letterSpacing: -0.5 },
   topLogo: { alignItems: 'flex-start', marginTop: 2 },
   avatar: { width: 44, height: 44, borderRadius: 22, justifyContent: 'center', alignItems: 'center' },
+  guestSignInBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: '#FF3B30',
+    borderRadius: 22,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    minHeight: 44,
+  },
+  guestSignInText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
   searchContainer: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#F5F5F5', borderRadius: 16, paddingHorizontal: 16, marginHorizontal: 24, marginTop: 16, marginBottom: 8, borderWidth: 1, borderColor: '#E5E5E5' },
   searchInput: { flex: 1, fontSize: 16, color: '#0A0A0A', paddingVertical: 14, marginLeft: 10 },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 24, paddingTop: 8, paddingBottom: 4 },

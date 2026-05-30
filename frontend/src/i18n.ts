@@ -27,6 +27,17 @@ const translations = {
     or: 'OR',
     invalidLogin: 'Invalid email or password',
     fillAllFields: 'Please fill all fields',
+    // Guest mode
+    signInRequiredTitle: 'Sign in required',
+    signInRequiredMsg: 'Sign in to view this section. You can keep browsing cars without an account.',
+    signInToBookTitle: 'Sign in to complete your booking',
+    signInToBookMsg: 'Browsing is free — you only need an account when you reserve a vehicle.',
+    signInToBookings: 'Sign in to see your bookings, save favorites, and manage your account.',
+    signInToProfile: 'Sign in to access your profile, language settings, and saved details.',
+    browseAsGuest: 'Continue browsing',
+    backToHome: 'Back to Home',
+    guestHello: 'Welcome to Dams Rent A Car',
+    dangerZone: 'DANGER ZONE',
 
     // ---- Tabs ----
     tabHome: 'Home',
@@ -239,6 +250,17 @@ const translations = {
     or: 'O',
     invalidLogin: 'Correo o contraseña inválidos',
     fillAllFields: 'Por favor completa todos los campos',
+    // Guest mode
+    signInRequiredTitle: 'Inicia sesión',
+    signInRequiredMsg: 'Inicia sesión para acceder a esta sección. Puedes seguir explorando autos sin cuenta.',
+    signInToBookTitle: 'Inicia sesión para completar tu reserva',
+    signInToBookMsg: 'Explorar es gratis — solo necesitas una cuenta cuando reservas un vehículo.',
+    signInToBookings: 'Inicia sesión para ver tus reservas, guardar favoritos y administrar tu cuenta.',
+    signInToProfile: 'Inicia sesión para acceder a tu perfil, ajustes de idioma y datos guardados.',
+    browseAsGuest: 'Seguir explorando',
+    backToHome: 'Volver al inicio',
+    guestHello: 'Bienvenido a Dams Rent A Car',
+    dangerZone: 'ZONA DE PELIGRO',
 
     // ---- Tabs ----
     tabHome: 'Inicio',

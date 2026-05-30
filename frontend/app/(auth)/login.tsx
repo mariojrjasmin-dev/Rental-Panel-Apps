@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, ScrollView, ActivityIndicator, Alert } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -14,11 +16,15 @@ import {
   type BiometricCheck,
 } from '../../src/biometric';
 
-// NOTE: Apple Sign-In and Google Sign-In were intentionally removed from the
-// UI to simplify the login flow and avoid third-party-auth maintenance.
-// Backend `/api/auth/apple` and Google endpoints remain available (dormant)
-// so previously-linked accounts can be re-enabled later if needed. SSO
-// users from earlier builds were migrated via the password-reset flow.
+// Apple App Store guideline 4.8: any app that offers a third-party login
+// service must also offer Sign in with Apple. We re-introduced both Apple
+// (iOS-native via expo-apple-authentication) and Google (web Emergent flow)
+// after the May 2026 reviewer rejection. Imports are lazy so iOS-only
+// modules never crash Android / web at boot.
+const BACKEND_URL =
+  (process.env.EXPO_PUBLIC_BACKEND_URL as string | undefined) ||
+  (Constants?.expoConfig?.extra?.EXPO_PUBLIC_BACKEND_URL as string | undefined) ||
+  '';
 
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
@@ -28,6 +34,8 @@ export default function LoginScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [bioState, setBioState] = useState<BiometricCheck>({ available: false, enrolled: false, type: 'none' });
   const [bioReady, setBioReady] = useState(false); // user has previously enabled biometric
+  const [appleAvailable, setAppleAvailable] = useState(false);
+  const [appleSubmitting, setAppleSubmitting] = useState(false);
   const { login, locale } = useAuth();
   const router = useRouter();
 
@@ -39,6 +47,100 @@ export default function LoginScreen() {
       setBioReady(enabled);
     })();
   }, []);
+
+  // Detect Sign in with Apple availability (iOS 13+, native build).
+  useEffect(() => {
+    (async () => {
+      if (Platform.OS !== 'ios') { setAppleAvailable(false); return; }
+      try {
+        const AA = await import('expo-apple-authentication');
+        const ok = await AA.isAvailableAsync();
+        setAppleAvailable(!!ok);
+      } catch {
+        setAppleAvailable(false);
+      }
+    })();
+  }, []);
+
+  const handleAppleSignIn = async () => {
+    if (appleSubmitting) return;
+    setError('');
+    setAppleSubmitting(true);
+    try {
+      const AA = await import('expo-apple-authentication');
+      const credential = await AA.signInAsync({
+        requestedScopes: [
+          AA.AppleAuthenticationScope.FULL_NAME,
+          AA.AppleAuthenticationScope.EMAIL,
+        ],
+      });
+      const identityToken = credential.identityToken;
+      if (!identityToken) {
+        setError(t('appleSignInError'));
+        setAppleSubmitting(false);
+        return;
+      }
+      const fullName = [credential.fullName?.givenName, credential.fullName?.familyName]
+        .filter(Boolean).join(' ').trim() || undefined;
+      const res = await fetch(`${BACKEND_URL}/api/auth/apple`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          identity_token: identityToken,
+          full_name: fullName,
+          email: credential.email || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.token) {
+        setError(data?.detail || t('appleSignInError'));
+        setAppleSubmitting(false);
+        return;
+      }
+      await AsyncStorage.setItem('auth_token', data.token);
+      await AsyncStorage.setItem('user', JSON.stringify({
+        id: data.id,
+        email: data.email,
+        name: data.name,
+        role: data.role || 'user',
+        provider: data.provider || 'apple',
+      }));
+      router.replace('/(tabs)/home');
+    } catch (e: any) {
+      const code = e?.code || '';
+      if (code === 'ERR_REQUEST_CANCELED' || /cancel/i.test(String(e?.message))) {
+        // Silent — user backed out of the Apple sheet.
+        setAppleSubmitting(false);
+        return;
+      }
+      console.log('Apple Sign In error:', e);
+      setError(t('appleSignInError'));
+    } finally {
+      setAppleSubmitting(false);
+    }
+  };
+
+  const handleGoogleSignIn = () => {
+    // Web flow: use Emergent's hosted Google OAuth, which redirects back to
+    // our app with a session token that we exchange via /api/auth/google/session.
+    // Native iOS/Android: native Google SDK requires per-app OAuth client IDs
+    // that aren't provisioned yet — show a friendly message and direct users
+    // to Sign in with Apple (iOS) or email/password.
+    if (Platform.OS !== 'web') {
+      Alert.alert(
+        t('continueWithGoogle'),
+        Platform.OS === 'ios'
+          ? 'For now, please use Sign in with Apple, or sign in with your email and password. Google Sign-In on iOS is coming soon.'
+          : 'Please sign in with your email and password. Google Sign-In on Android is coming soon.',
+      );
+      return;
+    }
+    if (typeof window !== 'undefined') {
+      // REMINDER: DO NOT HARDCODE THE URL, OR ADD ANY FALLBACKS OR REDIRECT URLS, THIS BREAKS THE AUTH
+      const redirectUrl = window.location.origin + '/(tabs)/home';
+      window.location.href = `https://auth.emergentagent.com/?redirect=${encodeURIComponent(redirectUrl)}`;
+    }
+  };
 
   const offerBiometricEnable = (mail: string, pass: string) => {
     // Defensive: this is a "nice-to-have" prompt — it MUST NEVER block or
@@ -184,6 +286,37 @@ export default function LoginScreen() {
             <View style={styles.dividerLine} />
           </View>
 
+          {/* Sign in with Apple — REQUIRED on iOS by App Store guideline 4.8
+              whenever any other social/third-party login is offered. The
+              button shows ONLY on iOS devices where the native module is
+              available; never on Android/web (handled by appleAvailable). */}
+          {appleAvailable && (
+            <TouchableOpacity
+              testID="apple-login-button"
+              style={styles.appleBtn}
+              activeOpacity={0.85}
+              onPress={handleAppleSignIn}
+              disabled={appleSubmitting}
+            >
+              {appleSubmitting ? (
+                <ActivityIndicator color="#FFF" size="small" />
+              ) : (
+                <>
+                  <Ionicons name="logo-apple" size={20} color="#FFF" />
+                  <Text style={styles.appleBtnText}>{t('continueWithApple')}</Text>
+                </>
+              )}
+            </TouchableOpacity>
+          )}
+
+          {/* Google Sign-In — web uses Emergent's hosted OAuth flow; native
+              iOS/Android shows a friendly message until per-app OAuth client
+              IDs are provisioned. */}
+          <TouchableOpacity testID="google-login-button" style={styles.googleBtn} activeOpacity={0.7} onPress={handleGoogleSignIn}>
+            <Ionicons name="logo-google" size={20} color="#0A0A0A" />
+            <Text style={styles.googleBtnText}>{t('continueWithGoogle')}</Text>
+          </TouchableOpacity>
+
           <TouchableOpacity testID="go-to-register" onPress={() => router.push('/(auth)/register')} style={styles.linkBtn}>
             <Text style={styles.linkText}>{t('noAccountYet')} <Text style={styles.linkBold}>{t('signUp')}</Text></Text>
           </TouchableOpacity>
@@ -215,6 +348,13 @@ const styles = StyleSheet.create({
   divider: { flexDirection: 'row', alignItems: 'center', marginVertical: 8 },
   dividerLine: { flex: 1, height: 1, backgroundColor: '#E5E5E5' },
   dividerText: { marginHorizontal: 16, color: '#999', fontSize: 14 },
+  // Apple HIG: solid black button with white SF text + the official Apple
+  // glyph. Required on iOS by App Store guideline 4.8 when another social
+  // login (Google) is offered.
+  appleBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: '#000000', borderRadius: 50, paddingVertical: 16, gap: 10 },
+  appleBtnText: { fontSize: 16, fontWeight: '600', color: '#FFFFFF' },
+  googleBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: '#F5F5F5', borderRadius: 50, paddingVertical: 16, borderWidth: 1, borderColor: '#E5E5E5', gap: 10, marginTop: 10 },
+  googleBtnText: { fontSize: 16, fontWeight: '600', color: '#0A0A0A' },
   linkBtn: { alignItems: 'center', marginTop: 8 },
   linkText: { fontSize: 15, color: '#666' },
   linkBold: { color: '#FF3B30', fontWeight: '700' },

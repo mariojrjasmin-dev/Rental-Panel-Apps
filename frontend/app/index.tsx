@@ -19,11 +19,12 @@ export default function Index() {
       }
     }
     if (!loading) {
-      if (user) {
-        router.replace('/(tabs)/home');
-      } else {
-        router.replace('/(auth)/login');
-      }
+      // GUEST MODE (Apple App Store 5.1.1(v)): always route to the public
+      // home screen so unauthenticated users can browse cars, view detail
+      // pages and locations without being forced to sign in. The login
+      // gate now only kicks in on account-based actions (Book Now,
+      // My Bookings, Profile).
+      router.replace('/(tabs)/home');
     }
   }, [user, loading]);
 

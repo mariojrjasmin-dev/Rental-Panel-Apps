@@ -9,6 +9,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { t as tr } from '../../src/i18n';
 import { useTheme } from '../../src/theme';
 import { taxLabel } from '../../src/tax';
+import LoginRequiredCard from '../../components/LoginRequiredCard';
 
 import { BACKEND_URL } from '../../src/config';
 
@@ -63,6 +64,14 @@ export default function BookingsScreen() {
   const tabBarHeight = useContext(BottomTabBarHeightContext) ?? 80;
 
   const fetchBookings = useCallback(async () => {
+    // Guest mode: skip the network call entirely. The screen renders the
+    // LoginRequiredCard instead. Calling /api/bookings without a token
+    // returns 401 and pollutes the logs.
+    if (!user) {
+      setLoading(false);
+      setRefreshing(false);
+      return;
+    }
     try {
       const token = await AsyncStorage.getItem('auth_token');
       const res = await fetch(`${BACKEND_URL}/api/bookings`, {
@@ -77,7 +86,7 @@ export default function BookingsScreen() {
     }
     setLoading(false);
     setRefreshing(false);
-  }, []);
+  }, [user]);
 
   // Refetch bookings every time the tab is focused
   useFocusEffect(
@@ -174,7 +183,14 @@ export default function BookingsScreen() {
         <Text style={styles.title}>{tr('myBookings')}</Text>
       </View>
 
-      {loading ? (
+      {!user ? (
+        // GUEST MODE (Apple 5.1.1(v)) — show login prompt instead of forcing
+        // unauthenticated visitors away from the app.
+        <LoginRequiredCard
+          icon="receipt-outline"
+          message={tr('signInToBookings')}
+        />
+      ) : loading ? (
         <View style={styles.center}><ActivityIndicator size="large" color="#FF3B30" /></View>
       ) : bookings.length === 0 ? (
         <View style={styles.center}>
