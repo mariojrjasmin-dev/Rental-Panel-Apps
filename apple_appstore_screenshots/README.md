@@ -4,22 +4,23 @@
 
 ## Files
 
-| File | Dimensions | Purpose |
-|------|-----------|---------|
-| `homepage_guest_iphone_65inch_1242x2688.png` | 1242 × 2688 | Guest-mode homepage (no login required) — shows red "Sign In" CTA + "Welcome to Dams Rent A Car" + full car catalogue |
-| `homepage_signedin_iphone_65inch_1242x2688.png` | 1242 × 2688 | Signed-in homepage — shows "Welcome, Apple Reviewer" + profile avatar + full car catalogue |
+| File | Dimensions | Orientation | Purpose |
+|------|-----------|-------------|---------|
+| `homepage_guest_iphone_65inch_1242x2688.png` | **1242 × 2688** | Portrait | Guest-mode homepage (no login required) |
+| `homepage_signedin_iphone_65inch_1242x2688.png` | **1242 × 2688** | Portrait | Signed-in homepage |
+| `homepage_guest_iphone_65inch_2688x1242_landscape.png` | **2688 × 1242** | Landscape | Guest-mode homepage (landscape) |
+| `homepage_signedin_iphone_65inch_2688x1242_landscape.png` | **2688 × 1242** | Landscape | Signed-in homepage (landscape) |
 
-## Where these dimensions are used in App Store Connect
+## App Store Connect — iPhone 6.5" Display
 
-- **iPhone 6.5" Display** (iPhone XS Max, 11 Pro Max, etc.)
-- **iPhone 6.7" Display** (1290 × 2796) — App Store Connect will accept and downsample 1242 × 2688 if needed, but the natively-correct asset for 6.7" is 1290 × 2796
+App Store Connect accepts **either** orientation. Pick whichever orientation matches your app's primary use:
 
-## How to upload
+- Our app is **portrait-only**, so the `1242 × 2688` portrait screenshots are the recommended uploads.
+- The `2688 × 1242` landscape variants are provided in case the upload form requires them.
 
-1. Open **App Store Connect** → My Apps → Dams Rent A Car
+## Upload steps
+
+1. App Store Connect → My Apps → **Dams Rent A Car**
 2. Select your version → **Screenshots** tab
-3. Drag both PNG files into the "iPhone 6.5" Display" panel
-4. Reorder if needed (guest version first, since it's the default app state)
-5. Save
-
-If App Store Connect requires the 6.7" size (1290 × 2796) for newer iPhones, request a re-export and I can produce that size too.
+3. Drag the PNG files into the "iPhone 6.5" Display" panel
+4. Save
