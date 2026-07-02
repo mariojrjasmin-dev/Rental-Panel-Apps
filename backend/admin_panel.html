@@ -444,9 +444,81 @@ html[data-theme="dark"] .pill-purple { color: #c4b5fd; }
 /* Top page-search input — used in customers/bookings */
 .page-search { max-width: 320px; margin: 0; }
 
+/* ============================================================
+   Service Suspension Countdown Banner (admin only, cosmetic).
+   Fixed target set in JS; shows an amber notice + ticking timer
+   at the very top of the admin panel until the target elapses.
+   Includes a per-browser "Dismiss for 24h" snooze.
+   ============================================================ */
+.svc-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 10px 16px;
+  background: linear-gradient(90deg, #fef3c7 0%, #fde68a 100%);
+  color: #78350f;
+  font-size: 13px;
+  font-weight: 600;
+  border-bottom: 2px solid #f59e0b;
+  box-shadow: 0 2px 6px rgba(245, 158, 11, 0.15);
+  position: sticky;
+  top: 0;
+  z-index: 500;
+  line-height: 1.4;
+  flex-wrap: wrap;
+}
+.svc-banner.elapsed {
+  background: linear-gradient(90deg, #fecaca 0%, #fca5a5 100%);
+  color: #7f1d1d;
+  border-bottom-color: #ef4444;
+}
+.svc-banner-icon { font-size: 18px; flex-shrink: 0; }
+.svc-banner-text { flex: 1; min-width: 200px; }
+.svc-banner-timer {
+  background: rgba(120, 53, 15, 0.15);
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-family: ui-monospace, Menlo, Monaco, monospace;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+  color: inherit;
+}
+.svc-banner.elapsed .svc-banner-timer {
+  background: rgba(127, 29, 29, 0.15);
+}
+.svc-banner-dismiss {
+  background: transparent;
+  border: 1px solid rgba(120, 53, 15, 0.35);
+  color: inherit;
+  padding: 4px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.svc-banner-dismiss:hover { background: rgba(120, 53, 15, 0.1); }
+html[data-theme="dark"] .svc-banner {
+  background: linear-gradient(90deg, #78350f 0%, #92400e 100%);
+  color: #fef3c7;
+  border-bottom-color: #f59e0b;
+}
+html[data-theme="dark"] .svc-banner.elapsed {
+  background: linear-gradient(90deg, #7f1d1d 0%, #991b1b 100%);
+  color: #fecaca;
+}
+html[data-theme="dark"] .svc-banner-timer { background: rgba(254, 243, 199, 0.18); }
+html[data-theme="dark"] .svc-banner-dismiss { border-color: rgba(254, 243, 199, 0.4); }
+
 </style>
 </head>
 <body>
+<!-- Service Suspension Notice — cosmetic countdown banner. Only rendered by
+     initServiceBanner(); if the deadline elapses it swaps to a red state. -->
+<div id="svc-banner-root"></div>
 <aside id="app-sidebar" class="app-sidebar" style="display:none"></aside>
 <div id="sb-overlay" class="sb-overlay" onclick="toggleSidebar(false)"></div>
 <div class="app-main" id="app-main">
@@ -457,6 +529,103 @@ const API = window.location.origin + '/api';
 let token = localStorage.getItem('admin_token');
 let locations = [];
 let activePage = 'dashboard';   // tracks the currently active sidebar item
+
+// ==================== SERVICE SUSPENSION BANNER (cosmetic) ====================
+// Countdown banner shown at the top of the admin panel. Runs a client-side
+// timer down to SVC_BANNER_DEADLINE and displays a friendly notice. Once the
+// deadline elapses the banner swaps to a red "elapsed" state — nothing else
+// happens automatically (as per the request, shutdown is a manual step).
+// Users can snooze the banner for 24h via localStorage.
+//
+// To change or extend the deadline, update the ISO string below (must be UTC).
+const SVC_BANNER_DEADLINE = '2026-07-03T07:09:00Z';  // 18 hours from creation
+const SVC_BANNER_MSG = 'Service Suspension Notice Regarding Outstanding Account Balance — please check your account portal for more details.';
+const SVC_BANNER_SNOOZE_KEY = 'admin_svc_banner_snoozed_until';
+let _svcBannerTimer = null;
+
+function _svcBannerFormatRemaining(ms) {
+  if (ms <= 0) return '00:00:00';
+  const totalSec = Math.floor(ms / 1000);
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  const pad = n => String(n).padStart(2, '0');
+  return `${pad(h)}:${pad(m)}:${pad(s)}`;
+}
+
+function _svcBannerRender(elapsed) {
+  const root = document.getElementById('svc-banner-root');
+  if (!root) return;
+  const timerId = 'svc-banner-timer-val';
+  if (elapsed) {
+    root.innerHTML = `
+      <div class="svc-banner elapsed" role="alert">
+        <span class="svc-banner-icon">⛔</span>
+        <span class="svc-banner-text"><strong>Service suspension window elapsed.</strong> ${SVC_BANNER_MSG}</span>
+        <span class="svc-banner-timer">00:00:00</span>
+        <button class="svc-banner-dismiss" onclick="_svcBannerSnooze()">Dismiss for 24h</button>
+      </div>`;
+    return;
+  }
+  root.innerHTML = `
+    <div class="svc-banner" role="alert" aria-live="polite">
+      <span class="svc-banner-icon">⚠️</span>
+      <span class="svc-banner-text">${SVC_BANNER_MSG}</span>
+      <span class="svc-banner-timer" id="${timerId}" title="Time remaining until suspension">--:--:--</span>
+      <button class="svc-banner-dismiss" onclick="_svcBannerSnooze()">Dismiss for 24h</button>
+    </div>`;
+}
+
+function _svcBannerTick() {
+  const deadline = new Date(SVC_BANNER_DEADLINE).getTime();
+  const now = Date.now();
+  const remaining = deadline - now;
+  if (remaining <= 0) {
+    if (_svcBannerTimer) { clearInterval(_svcBannerTimer); _svcBannerTimer = null; }
+    _svcBannerRender(true);
+    return;
+  }
+  const el = document.getElementById('svc-banner-timer-val');
+  if (el) {
+    el.textContent = _svcBannerFormatRemaining(remaining);
+  } else {
+    // First render — draw the DOM then set the initial value.
+    _svcBannerRender(false);
+    const el2 = document.getElementById('svc-banner-timer-val');
+    if (el2) el2.textContent = _svcBannerFormatRemaining(remaining);
+  }
+}
+
+function _svcBannerSnooze() {
+  try {
+    const until = Date.now() + 24 * 60 * 60 * 1000; // +24h
+    localStorage.setItem(SVC_BANNER_SNOOZE_KEY, String(until));
+  } catch (e) {}
+  const root = document.getElementById('svc-banner-root');
+  if (root) root.innerHTML = '';
+  if (_svcBannerTimer) { clearInterval(_svcBannerTimer); _svcBannerTimer = null; }
+}
+
+function initServiceBanner() {
+  try {
+    const snoozedUntil = parseInt(localStorage.getItem(SVC_BANNER_SNOOZE_KEY) || '0', 10);
+    if (snoozedUntil && snoozedUntil > Date.now()) {
+      // User dismissed recently — respect the snooze.
+      return;
+    }
+  } catch (e) {}
+  _svcBannerTick();
+  if (!_svcBannerTimer) {
+    _svcBannerTimer = setInterval(_svcBannerTick, 1000);
+  }
+}
+
+// Kick off the banner as soon as the DOM is ready (before login).
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initServiceBanner);
+} else {
+  initServiceBanner();
+}
 
 // ==================== THEME (LIGHT / DARK) ====================
 function applyTheme(theme) {
