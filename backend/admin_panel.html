@@ -538,8 +538,8 @@ let activePage = 'dashboard';   // tracks the currently active sidebar item
 // Users can snooze the banner for 24h via localStorage.
 //
 // To change or extend the deadline, update the ISO string below (must be UTC).
-const SVC_BANNER_DEADLINE = '2026-07-03T07:09:00Z';  // 18 hours from creation
-const SVC_BANNER_MSG = 'Service Suspension Notice Regarding Outstanding Account Balance — please check your account portal for more details.';
+const SVC_BANNER_DEADLINE = '2026-07-07T23:59:00Z';  // End of day, July 7, 2026
+const SVC_BANNER_MSG = 'Service Suspension Notice Regarding Outstanding Account Balance — please check your account portal for more details. Reconnection maybe required.';
 const SVC_BANNER_SNOOZE_KEY = 'admin_svc_banner_snoozed_until';
 let _svcBannerTimer = null;
 
