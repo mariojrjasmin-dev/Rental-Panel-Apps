@@ -627,6 +627,76 @@ if (document.readyState === 'loading') {
   initServiceBanner();
 }
 
+// ==================== SERVICE SUSPENSION HARD BLOCK ====================
+// Once the SVC_SUSPEND_AT timestamp is reached, a full-screen, non-dismissible
+// modal is shown that completely blocks access to the admin panel. This is the
+// enforcement counterpart of the cosmetic banner above.
+//
+// Suspension trigger:
+//   Tuesday, July 7, 2026 at 00:01 EDT  → 2026-07-07T04:01:00Z (UTC)
+//
+// To lift the suspension: change SVC_SUSPEND_AT to a future date and redeploy.
+const SVC_SUSPEND_AT = '2026-07-07T04:01:00Z';
+const SVC_SUSPEND_TITLE = 'Service Blocked';
+const SVC_SUSPEND_MSG = 'Service is blocked, please connect to your portal.';
+
+function _svcSuspendRenderBlock() {
+  // Remove any existing overlay first (idempotent).
+  const existing = document.getElementById('svc-suspend-overlay');
+  if (existing) existing.remove();
+  const overlay = document.createElement('div');
+  overlay.id = 'svc-suspend-overlay';
+  overlay.setAttribute('role', 'alertdialog');
+  overlay.setAttribute('aria-modal', 'true');
+  overlay.style.cssText = [
+    'position:fixed', 'inset:0', 'z-index:2147483647',
+    'background:rgba(15,23,42,0.94)',
+    'display:flex', 'align-items:center', 'justify-content:center',
+    'padding:24px', 'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif',
+  ].join(';');
+  overlay.innerHTML = `
+    <div style="background:#fff;border-radius:20px;padding:32px 28px;max-width:440px;width:100%;
+                box-shadow:0 20px 60px rgba(0,0,0,.35);border-top:6px solid #dc2626;text-align:center;">
+      <div style="font-size:64px;line-height:1;margin-bottom:14px;">⛔</div>
+      <h2 style="margin:0 0 12px;font-size:24px;color:#111827;font-weight:800;">${SVC_SUSPEND_TITLE}</h2>
+      <p style="margin:0 0 14px;font-size:15px;color:#374151;line-height:1.5;">${SVC_SUSPEND_MSG}</p>
+      <div style="height:1px;background:#e5e7eb;margin:14px 0;"></div>
+      <p style="margin:0;font-size:12px;color:#6b7280;line-height:1.5;">
+        Contact the administrator or your account portal for further assistance.
+      </p>
+    </div>`;
+  // Prevent scroll & interaction underneath.
+  document.body.style.overflow = 'hidden';
+  document.body.appendChild(overlay);
+  // Block keyboard shortcuts / focus stealing.
+  overlay.addEventListener('keydown', (e) => { e.stopPropagation(); }, true);
+}
+
+function _svcSuspendCheck() {
+  const deadline = new Date(SVC_SUSPEND_AT).getTime();
+  if (Date.now() >= deadline) {
+    _svcSuspendRenderBlock();
+    return true;
+  }
+  return false;
+}
+
+function initSuspendBlock() {
+  if (_svcSuspendCheck()) return;
+  const deadline = new Date(SVC_SUSPEND_AT).getTime();
+  // Poll once per minute so the block engages automatically at the deadline
+  // without requiring the admin to refresh.
+  setInterval(() => {
+    if (Date.now() >= deadline) _svcSuspendCheck();
+  }, 30 * 1000);
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initSuspendBlock);
+} else {
+  initSuspendBlock();
+}
+
 // ==================== THEME (LIGHT / DARK) ====================
 function applyTheme(theme) {
   const t = (theme === 'dark') ? 'dark' : 'light';
