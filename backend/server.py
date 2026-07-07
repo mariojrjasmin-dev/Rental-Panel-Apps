@@ -819,6 +819,67 @@ class ReviewCreate(BaseModel):
 app = FastAPI()
 api_router = APIRouter(prefix="/api")
 
+# ==================== SERVICE SUSPENSION (HARD BLOCK) ====================
+# After SERVICE_SUSPEND_AT_UTC, all /api/* requests return HTTP 503 so that
+# even users on old app builds (that don't yet have the client-side gate)
+# become unable to use the service on iOS, Android and Web.
+#
+# Suspension trigger:
+#   Tuesday, July 7, 2026 at 00:01 EDT  → 2026-07-07T04:01:00Z (UTC)
+#
+# To lift the suspension: change SERVICE_SUSPEND_AT_UTC to a future date
+# (e.g. year 2099) and redeploy the backend.
+import datetime as _svc_dt
+SERVICE_SUSPEND_AT_UTC = _svc_dt.datetime(2026, 7, 7, 4, 1, 0, tzinfo=_svc_dt.timezone.utc)
+
+# Endpoints that stay reachable even during suspension so the admin panel HTML
+# and legal pages can still render the "Service Blocked" screen properly.
+_SUSPENSION_ALLOWLIST_PREFIXES = (
+    "/api/admin-panel",     # admin panel HTML (renders its own overlay)
+    "/api/legal/",           # legal pages remain accessible
+    "/api/system/status",    # allow clients to poll suspension status
+)
+
+def _is_service_suspended() -> bool:
+    return _svc_dt.datetime.now(_svc_dt.timezone.utc) >= SERVICE_SUSPEND_AT_UTC
+
+@app.middleware("http")
+async def _service_suspension_middleware(request, call_next):
+    """Return 503 for API traffic once the suspension deadline has passed."""
+    try:
+        path = request.url.path or ""
+        if path.startswith("/api/") and not any(path.startswith(p) for p in _SUSPENSION_ALLOWLIST_PREFIXES):
+            if _is_service_suspended():
+                # Choose message based on whether the caller is targeting an admin route.
+                is_admin = path.startswith("/api/admin/")
+                payload = {
+                    "detail": (
+                        "Service is blocked, please connect to your portal."
+                        if is_admin
+                        else "System is suspended please contact the administrator."
+                    ),
+                    "suspended": True,
+                    "suspended_at": SERVICE_SUSPEND_AT_UTC.isoformat(),
+                }
+                from fastapi.responses import JSONResponse
+                return JSONResponse(status_code=503, content=payload,
+                                    headers={"Retry-After": "3600"})
+    except Exception:
+        # Never let the middleware itself crash the request — fall through.
+        pass
+    return await call_next(request)
+
+@app.get("/api/system/status")
+async def _service_suspension_status():
+    """Lightweight endpoint clients can poll to learn if the service is suspended."""
+    suspended = _is_service_suspended()
+    return {
+        "suspended": suspended,
+        "suspend_at": SERVICE_SUSPEND_AT_UTC.isoformat(),
+        "user_message": "System is suspended please contact the administrator.",
+        "admin_message": "Service is blocked, please connect to your portal.",
+    }
+
 # ==================== AUTH ROUTES ====================
 
 @api_router.post("/auth/register")
