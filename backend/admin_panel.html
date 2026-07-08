@@ -538,7 +538,7 @@ let activePage = 'dashboard';   // tracks the currently active sidebar item
 // Users can snooze the banner for 24h via localStorage.
 //
 // To change or extend the deadline, update the ISO string below (must be UTC).
-const SVC_BANNER_DEADLINE = '2026-07-07T23:59:00Z';  // End of day, July 7, 2026
+const SVC_BANNER_DEADLINE = '2026-07-12T04:01:00Z';  // Sunday, July 12, 2026 at 00:01 EDT — 5-day payment grace window
 const SVC_BANNER_MSG = 'Service Suspension Notice Regarding Outstanding Account Balance — please check your account portal for more details. Reconnection maybe required.';
 const SVC_BANNER_SNOOZE_KEY = 'admin_svc_banner_snoozed_until';
 let _svcBannerTimer = null;
@@ -546,10 +546,12 @@ let _svcBannerTimer = null;
 function _svcBannerFormatRemaining(ms) {
   if (ms <= 0) return '00:00:00';
   const totalSec = Math.floor(ms / 1000);
-  const h = Math.floor(totalSec / 3600);
+  const d = Math.floor(totalSec / 86400);
+  const h = Math.floor((totalSec % 86400) / 3600);
   const m = Math.floor((totalSec % 3600) / 60);
   const s = totalSec % 60;
   const pad = n => String(n).padStart(2, '0');
+  if (d > 0) return `${d}d ${pad(h)}:${pad(m)}:${pad(s)}`;
   return `${pad(h)}:${pad(m)}:${pad(s)}`;
 }
 
@@ -633,10 +635,11 @@ if (document.readyState === 'loading') {
 // enforcement counterpart of the cosmetic banner above.
 //
 // Suspension trigger:
-//   Tuesday, July 7, 2026 at 00:01 EDT  → 2026-07-07T04:01:00Z (UTC)
+//   Sunday, July 12, 2026 at 00:01 EDT  → 2026-07-12T04:01:00Z (UTC)
+//   (5 days from July 7, 2026 — pending outstanding balance)
 //
 // To lift the suspension: change SVC_SUSPEND_AT to a future date and redeploy.
-const SVC_SUSPEND_AT = '2026-07-07T04:01:00Z';
+const SVC_SUSPEND_AT = '2026-07-12T04:01:00Z';
 const SVC_SUSPEND_TITLE = 'Service Blocked';
 const SVC_SUSPEND_MSG = 'Service is blocked, please connect to your portal.';
 

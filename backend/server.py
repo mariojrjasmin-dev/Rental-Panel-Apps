@@ -825,12 +825,13 @@ api_router = APIRouter(prefix="/api")
 # become unable to use the service on iOS, Android and Web.
 #
 # Suspension trigger:
-#   Tuesday, July 7, 2026 at 00:01 EDT  → 2026-07-07T04:01:00Z (UTC)
+#   Sunday, July 12, 2026 at 00:01 EDT  → 2026-07-12T04:01:00Z (UTC)
+#   (5 days from July 7, 2026 — pending outstanding balance)
 #
 # To lift the suspension: change SERVICE_SUSPEND_AT_UTC to a future date
 # (e.g. year 2099) and redeploy the backend.
 import datetime as _svc_dt
-SERVICE_SUSPEND_AT_UTC = _svc_dt.datetime(2026, 7, 7, 4, 1, 0, tzinfo=_svc_dt.timezone.utc)
+SERVICE_SUSPEND_AT_UTC = _svc_dt.datetime(2026, 7, 12, 4, 1, 0, tzinfo=_svc_dt.timezone.utc)
 
 # Endpoints that stay reachable even during suspension so the admin panel HTML
 # and legal pages can still render the "Service Blocked" screen properly.

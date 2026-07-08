@@ -17,8 +17,8 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Platform } from 'react-native';
 
-// Trigger: July 7, 2026 at 00:01 EDT  → 04:01 UTC
-const SUSPEND_AT_UTC = '2026-07-07T04:01:00Z';
+// Trigger: July 12, 2026 at 00:01 EDT  → 04:01 UTC (5 days from July 7, 2026)
+const SUSPEND_AT_UTC = '2026-07-12T04:01:00Z';
 
 const SUSPENSION_TITLE = 'Service Suspended';
 const SUSPENSION_MSG = 'System is suspended please contact the administrator.';
