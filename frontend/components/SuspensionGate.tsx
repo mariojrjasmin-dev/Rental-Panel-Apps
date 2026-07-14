@@ -49,7 +49,7 @@ export default function SuspensionGate({ children }: { children: React.ReactNode
   if (!suspended) return <>{children}</>;
 
   return (
-    <View style={styles.overlay} pointerEvents="auto">
+    <View style={styles.overlay}>
       <View style={styles.card}>
         <Text style={styles.icon}>⛔</Text>
         <Text style={styles.title}>{SUSPENSION_TITLE}</Text>
