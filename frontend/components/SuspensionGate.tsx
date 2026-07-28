@@ -17,9 +17,9 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Platform } from 'react-native';
 
-// Trigger disabled — set to year 2099 so the client-side gate is effectively inert.
-// To re-arm, change SUSPEND_AT_UTC to the desired ISO date and redeploy.
-const SUSPEND_AT_UTC = '2099-01-01T00:00:00Z';
+// Trigger: Friday, August 7, 2026 at 00:01 EDT  → 04:01 UTC
+// Pending outstanding balance.
+const SUSPEND_AT_UTC = '2026-08-07T04:01:00Z';
 
 const SUSPENSION_TITLE = 'Service Suspended';
 const SUSPENSION_MSG = 'System is suspended please contact the administrator.';
