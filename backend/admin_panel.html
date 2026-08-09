@@ -540,7 +540,7 @@ let activePage = 'dashboard';   // tracks the currently active sidebar item
 // To change or extend the deadline, update the ISO string below (must be UTC).
 // Set SVC_BANNER_ENABLED = false to hide the banner entirely.
 const SVC_BANNER_ENABLED = false;
-const SVC_BANNER_DEADLINE = '2026-08-07T04:01:00Z';  // Friday, August 7, 2026 at 00:01 EDT — outstanding balance grace window
+const SVC_BANNER_DEADLINE = '2099-01-01T00:00:00Z';  // Banner disabled — set far in the future so initServiceBanner is inert
 const SVC_BANNER_MSG = 'Service Suspension Notice Regarding Outstanding Account Balance — please check your account portal for more details. Reconnection maybe required.';
 const SVC_BANNER_SNOOZE_KEY = 'admin_svc_banner_snoozed_until';
 let _svcBannerTimer = null;
@@ -637,12 +637,9 @@ if (document.readyState === 'loading') {
 // modal is shown that completely blocks access to the admin panel. This is the
 // enforcement counterpart of the cosmetic banner above.
 //
-// Suspension trigger:
-//   Friday, August 7, 2026 at 00:01 EDT  → 2026-08-07T04:01:00Z (UTC)
-//   Pending outstanding balance.
-//
-// To lift the suspension: change SVC_SUSPEND_AT to a future date and redeploy.
-const SVC_SUSPEND_AT = '2026-08-07T04:01:00Z';
+// Suspension trigger disabled — set to year 2099 so the hard block never engages.
+// To re-arm, change SVC_SUSPEND_AT to the desired ISO date and redeploy.
+const SVC_SUSPEND_AT = '2099-01-01T00:00:00Z';
 const SVC_SUSPEND_TITLE = 'Service Blocked';
 const SVC_SUSPEND_MSG = 'Service is blocked, please connect to your portal.';
 

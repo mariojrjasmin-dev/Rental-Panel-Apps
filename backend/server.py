@@ -820,18 +820,12 @@ app = FastAPI()
 api_router = APIRouter(prefix="/api")
 
 # ==================== SERVICE SUSPENSION (HARD BLOCK) ====================
-# After SERVICE_SUSPEND_AT_UTC, all /api/* requests return HTTP 503 so that
-# even users on old app builds (that don't yet have the client-side gate)
-# become unable to use the service on iOS, Android and Web.
-#
-# Suspension trigger:
-#   Friday, August 7, 2026 at 00:01 EDT  → 2026-08-07T04:01:00Z (UTC)
-#   Pending outstanding balance.
-#
-# To lift the suspension: change SERVICE_SUSPEND_AT_UTC to a future date
-# (e.g. year 2099) and redeploy the backend.
+# After SERVICE_SUSPEND_AT_UTC, all /api/* requests return HTTP 503.
+# Currently disabled — set to year 2099 so the middleware is effectively inert.
+# To re-arm the suspension, change SERVICE_SUSPEND_AT_UTC to the desired date
+# and redeploy the backend.
 import datetime as _svc_dt
-SERVICE_SUSPEND_AT_UTC = _svc_dt.datetime(2026, 8, 7, 4, 1, 0, tzinfo=_svc_dt.timezone.utc)
+SERVICE_SUSPEND_AT_UTC = _svc_dt.datetime(2099, 1, 1, 0, 0, 0, tzinfo=_svc_dt.timezone.utc)
 
 # Endpoints that stay reachable even during suspension so the admin panel HTML
 # and legal pages can still render the "Service Blocked" screen properly.
