@@ -906,7 +906,7 @@ document.addEventListener('click', (e) => {
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDDs(); });
 
 // LOGIN
-function showLogin(err='') {
+function showLogin(err='', prefillEmail='') {
   // Hide sidebar on login page + remove sidebar offset
   const sb = document.getElementById('app-sidebar');
   const ov = document.getElementById('sb-overlay');
@@ -914,6 +914,8 @@ function showLogin(err='') {
   if (sb) { sb.style.display = 'none'; sb.classList.remove('open'); }
   if (ov) ov.classList.remove('show');
   if (main) main.classList.add('no-sidebar');
+  // Escape any special chars from prefillEmail to safely inject into the value attribute.
+  const safeEmail = String(prefillEmail || '').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   render(`
     <div class="login-bg">
       <div class="login-box">
@@ -923,25 +925,42 @@ function showLogin(err='') {
         ${err ? '<div class="error">'+err+'</div>' : ''}
         <div class="form-group">
           <label>Email</label>
-          <input class="input" id="email" placeholder="you@example.com" value="admin@damscarrental.com">
+          <input class="input" id="email" type="email" placeholder="you@example.com"
+                 autocomplete="username" spellcheck="false" autocapitalize="none"
+                 value="${safeEmail}"
+                 onkeydown="if(event.key==='Enter'){document.getElementById('pass').focus();}">
         </div>
         <div class="form-group">
           <label>Password</label>
-          <input class="input" id="pass" type="password" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()">
+          <input class="input" id="pass" type="password" placeholder="••••••••"
+                 autocomplete="current-password"
+                 onkeydown="if(event.key==='Enter')doLogin()">
         </div>
         <button class="btn btn-red" style="width:100%;margin-top:8px" onclick="doLogin()">Sign in →</button>
       </div>
     </div>
   `);
+  // Auto-focus the appropriate field for a smoother retry after a failed attempt.
+  setTimeout(() => {
+    const emailEl = document.getElementById('email');
+    const passEl = document.getElementById('pass');
+    if (safeEmail && passEl) passEl.focus();
+    else if (emailEl) emailEl.focus();
+  }, 50);
 }
 
 async function doLogin() {
+  const emailVal = document.getElementById('email').value.trim();
+  const passVal = document.getElementById('pass').value;
   try {
-    const r = await api('/auth/login', {method:'POST', body: JSON.stringify({email:document.getElementById('email').value, password:document.getElementById('pass').value})});
+    const r = await api('/auth/login', {method:'POST', body: JSON.stringify({email:emailVal, password:passVal})});
     if (r.role !== 'admin') throw new Error('Admin access required');
     token = r.token; localStorage.setItem('admin_token', token);
     showDashboard();
-  } catch(e) { showLogin(e.message); }
+  } catch(e) {
+    // Preserve the user's typed email across the failure re-render.
+    showLogin(e.message, emailVal);
+  }
 }
 
 // Helper: ensure shell is set up before rendering pages
