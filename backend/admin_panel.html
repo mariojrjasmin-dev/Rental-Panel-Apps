@@ -725,7 +725,9 @@ const SIDEBAR_ITEMS = [
   { id: 'dashboard',  label: 'Dashboard',  icon: '🏠', fn: 'showDashboard', perm: 'dashboard.view' },
   { id: 'cars',       label: 'Vehicles',   icon: '🚗', fn: 'showCars', perm: 'cars.view' },
   { id: 'bookings',   label: 'Bookings',   icon: '📋', fn: 'showBookings', perm: 'bookings.view' },
-  { id: 'pickups',    label: 'Pickups',    icon: '🔑', fn: 'showOperations', perm: 'pickups.view' },
+  // 'pickups' menu intentionally hidden — per-location stock tracking is disabled.
+  // To restore: uncomment the line below and re-enable STOCK_TRACKING_ENABLED in backend.
+  // { id: 'pickups',    label: 'Pickups',    icon: '🔑', fn: 'showOperations', perm: 'pickups.view' },
   { id: 'locations',  label: 'Locations',  icon: '📍', fn: 'showLocations', perm: 'locations.view' },
   { id: 'customers',  label: 'Customers',  icon: '👥', fn: 'showCustomers', perm: 'customers.view' },
   { section: 'Reports & Marketing' },

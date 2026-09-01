@@ -1847,13 +1847,29 @@ def car_total_units(car: dict) -> int:
         return 0
 
 
+# ==================== INVENTORY / STOCK TRACKING FEATURE FLAG ====================
+# When False, per-location stock is IGNORED at listing + booking time — any car
+# with at least one configured pickup location is bookable regardless of stock.
+# The pickups management UI is also hidden in the admin panel sidebar.
+# Set back to True to re-enable inventory tracking.
+STOCK_TRACKING_ENABLED = False
+
+
 def car_stock_at(car: dict, location_name: Optional[str]) -> int:
     """Stock for a given pickup location at the car.
 
     Case-INSENSITIVE name match: handles slight casing differences between
     a customer's filter value, the location dropdown chip name, and the
     stock dict key. Returns 0 if no match.
+
+    NOTE: When STOCK_TRACKING_ENABLED is False, this always returns a large
+    sentinel value (10_000) so every stock-gate `if car_stock_at(...) > 0`
+    check downstream evaluates truthy without needing to be individually
+    rewritten. Legitimate consumers wanting the raw count should call
+    car_total_units() instead.
     """
+    if not STOCK_TRACKING_ENABLED:
+        return 10_000
     if not location_name:
         return 0
     s = car.get("stock") if isinstance(car.get("stock"), dict) else {}
