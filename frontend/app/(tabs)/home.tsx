@@ -39,7 +39,7 @@ type Location = {
   address: string;
 };
 
-const CATEGORIES = ['All', 'SUV', 'Sedan', 'Luxury', 'Electric', 'Sports'];
+const CATEGORIES = ['All', 'SUV', 'Standard SUV', 'Full Size', '7 Seats', 'Minivan', 'Sedan', 'Luxury', 'Electric', 'Sports', 'Compact'];
 
 export default function HomeScreen() {
   const [cars, setCars] = useState<Car[]>([]);

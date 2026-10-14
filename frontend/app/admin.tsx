@@ -17,7 +17,7 @@ const EMPTY_CAR = {
   available: true,
 };
 
-const CATEGORIES = ['Sedan', 'SUV', 'Luxury', 'Electric', 'Sports', 'Compact'];
+const CATEGORIES = ['Sedan', 'SUV', 'Standard SUV', 'Full Size', '7 Seats', 'Minivan', 'Luxury', 'Electric', 'Sports', 'Compact'];
 
 export default function AdminScreen() {
   const [cars, setCars] = useState<any[]>([]);

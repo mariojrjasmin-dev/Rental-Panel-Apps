@@ -1843,7 +1843,7 @@ function carCard(c) {
 async function showCarForm(id) {
   let car = {name:'',brand:'',model:'',year:2024,category:'Sedan',price_per_day:0,seats:5,transmission:'Automatic',fuel_type:'Gasoline',description:'',image_url:'',pickup_location:{name:'',lat:0,lng:0},dropoff_location:{name:'',lat:0,lng:0}};
   if (id) { try { car = await api('/cars/'+id); } catch(e){} }
-  const cats = ['Sedan','SUV','Luxury','Electric','Sports','Compact'];
+  const cats = ['Sedan','SUV','Standard SUV','Full Size','7 Seats','Minivan','Luxury','Electric','Sports','Compact'];
 
   // CRITICAL: refresh the `locations` global from the server every time the
   // edit form opens. Without this refresh, any location the admin just

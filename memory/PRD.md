@@ -72,3 +72,7 @@ A modern car rental mobile app built with Expo React Native and FastAPI, allowin
 - Payments: /api/payments/* (checkout, status)
 - Admin: /api/admin/stats
 - Webhook: /api/webhook/stripe
+
+## Update (Jun 2026)
+- Added vehicle categories: Standard SUV, Full Size, 7 Seats, Minivan (admin panel, mobile admin, home filters)
+- T&C acceptance before booking: already enforced in booking screen (checkbox + modal) and backend (/api/bookings returns 400 if terms_accepted=false)
