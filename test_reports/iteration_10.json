@@ -1,0 +1,48 @@
+{
+  "summary": "Tested the driver's license / own-insurance booking feature (backend and frontend), ran a smoke test after the Expo SDK 58 upgrade, and checked the admin panel license line. Backend: 7/7 pytest pass. A missing or blank license returns 400 'Driver's license number is required...'. terms_accepted=false still returns 400. A successful booking stores drivers_license (trimmed) and insurance_number, and GET /api/auth/me shows the updated license. Frontend: no red screen and no page errors. Ionicons font loads. Home shows 15 cars. The category pills SUV, Standard SUV, Full Size, 7 Seats and Minivan all filter and show the active state. Standard SUV, Full Size, 7 Seats and Minivan show 0 cars because no car in the DB has those categories (the backend also returns 0). Car detail, back, the Home/Bookings/Profile tabs and the login screen all work. On the booking screen the 'Driver Details' section shows license-input, pre-filled from the profile. confirm-booking-btn shows \"Enter Driver's License\" and stays disabled when the license is empty or only spaces, and tapping it does not open the modal. With a license it shows 'Accept Contract to Continue'. After terms-toggle it shows 'Confirm Booking' and is enabled. The label reads 'Rental Contract (Terms & Conditions)'. insurance-input is absent for the DR pickup (Santo Domingo Downtown) and present for US pickups (JFK, Miami). A full UI booking at JFK succeeded and redirected to /booking-success, with license and insurance saved. Opening a different car (Miami) then pre-filled the new license. The admin panel bookings list shows '🪪 License: ... · 🛡️ Own insurance: ...'. HIGH security issue: admin_panel.html puts drivers_license and insurance_number into innerHTML without escaping. This is confirmed stored HTML/XSS injection: a probe booking rendered a live <b id=xsstest> element in the admin panel, and the admin token is in localStorage. Deprecated packages detected: none. No expo-av, expo-barcode-scanner, expo-background-fetch, @expo/vector-icons or @react-navigation imports remain. SafeAreaView issues detected: none (booking.tsx uses react-native-safe-area-context).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/bookings", "issue": "insurance_number is accepted and stored for non-US pickups. A DR booking via the API stored 'TEST_INS_DR_SHOULD_DROP'. The US-only rule exists only in the client. Add a server check: insurance_number = None unless pickup_country is US/USA."},
+      {"endpoint": "POST /api/bookings", "issue": "The profile drivers_license is updated (server.py:2484-2487) before the promo-code check and the insert. If an invalid promo code then returns 400, the profile has still changed. Move the profile update after the insert succeeds."},
+      {"endpoint": "get_current_user (server.py:375)", "issue": "The access_token cookie wins over the Authorization: Bearer header. A client holding a customer cookie gets 'Admin only' even when it sends a valid admin bearer token. This already existed; noted for awareness."},
+      {"endpoint": "GET /api/bookings/{id}", "issue": "Already existed: there is no ownership check, so any logged-in user can read any booking by id, now including drivers_license and insurance_number (PII)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "booking.tsx", "issues": [
+        "There is no KeyboardAvoidingView or keyboardShouldPersistTaps around the new license and insurance TextInputs. On iOS the keyboard plus the fixed bottom bar (terms + confirm) may cover the fields.",
+        "When the button says \"Enter Driver's License\", the license field is below the fold under Payment. Consider scrolling to or focusing license-input when the disabled button is tapped.",
+        "The 'Only 1 unit left at <location> — book soon!' banner still shows although stock tracking is meant to be disabled. This already existed."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_drivers_license_booking.py",
+    "/app/test_reports/pytest/pytest_iter10.xml"
+  ],
+  "action_items": [
+    "HIGH (security): admin_panel.html:3534 puts b.drivers_license and b.insurance_number into innerHTML without escaping, which allows stored XSS against admins (the admin_token is in localStorage). Add an escapeHtml() helper and use it for drivers_license and insurance_number, and ideally for user_name, user_email, car_name and other customer-controlled fields in renderBooking and the customer lists. Optionally also restrict drivers_license on the server to [A-Za-z0-9 -] (POST /api/bookings).",
+    "Server: ignore insurance_number when the pickup country is not US/USA.",
+    "Server: update the user's drivers_license only after the booking insert succeeds.",
+    "booking.tsx: wrap the ScrollView in a KeyboardAvoidingView (behavior='padding' on iOS) and add keyboardShouldPersistTaps='handled'."
+  ],
+  "critical_code_review_comments": [
+    "Backend validation order is correct: terms are checked before the license, and the license is trimmed and truncated to 50 characters, insurance to 100.",
+    "Frontend licenseValid uses trim(), so a license of only spaces is correctly rejected.",
+    "Pre-fill uses setLicenseNumber(prev => prev || me.drivers_license), so it does not overwrite what the user types. Good.",
+    "server.py is 6857 lines, far above the 700-line guideline (already existed).",
+    "+html.tsx useServerDocumentContext renders correctly with no hydration or page errors."
+  ],
+  "updated_files": ["/app/backend/tests/test_drivers_license_booking.py (new)"],
+  "success_rate": {"backend": "100% (7/7)", "frontend": "100% of requested flows (one HIGH security issue found in the admin panel)"},
+  "seed_data_creation": "Created 4 bookings for reviewer@damscarrental.com: 6b0da50a..., 6b0da50b..., 6b0da597... (UI) and 6b0da5bf... (XSS probe), plus 2 from an earlier run (6b0da4fa..., 6b0da4fb...). All were force-cancelled by admin. The XSS probe booking's drivers_license was set back to 'TEST_X' in the DB. The reviewer's profile drivers_license was restored to its original value 'DL-TEST-123'.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: EXPO_PUBLIC_BACKEND_URL=https://rental-routes.preview.emergentagent.com pytest backend/tests/test_drivers_license_booking.py -v. Use separate requests sessions for customer and admin, because the cookie overrides the bearer token. DR car BMW X5 69dd1f06a11b586d32ab7a32 @ Santo Domingo Downtown; US cars Nissan Rogue 69e557c90f228141a89f0f46 @ JFK and S-Class 69dd1f06a11b586d32ab7a33 @ Miami. Admin panel: /api/admin-panel, #email/#pass, then navigate('bookings','showBookings'). The reviewer's original drivers_license is DL-TEST-123.",
+  "rca_of_issue": "XSS: renderBooking in admin_panel.html builds HTML with template literals and assigns it to innerHTML. Customer-controlled drivers_license is not escaped. Reproduced by POSTing a booking with drivers_license='<b id=xsstest>TEST_X</b>': the admin bookings list then had a #xsstest DOM element. Fix: escape on output."
+}

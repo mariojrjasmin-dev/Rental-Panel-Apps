@@ -525,6 +525,7 @@ html[data-theme="dark"] .svc-banner-dismiss { border-color: rgba(254, 243, 199, 
   <div id="app"></div>
 </div>
 <script>
+function esc(v){return String(v==null?'':v).replace(/[&<>"'`]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','`':'&#96;'}[c]));}
 const API = window.location.origin + '/api';
 let token = localStorage.getItem('admin_token');
 let locations = [];
@@ -3362,6 +3363,8 @@ async function viewCustomer(id) {
           </div>
           <div class="callout callout-info" style="margin-bottom:18px;flex-direction:column;align-items:stretch;gap:6px;font-size:13px;color:var(--text)">
             <div><strong class="t-strong">Terms accepted:</strong> <span class="t-muted">${d.terms_accepted_at ? new Date(d.terms_accepted_at).toLocaleString() : '—'}</span></div>
+            <div><strong class="t-strong">Driver's license:</strong> <span class="t-muted">${esc(d.drivers_license || '—')}</span></div>
+            ${d.insurance_number ? `<div><strong class="t-strong">Own insurance #:</strong> <span class="t-muted">${esc(d.insurance_number)}</span></div>` : ''}
             <div><strong class="t-strong">Account type:</strong> ${accountTypeLine}</div>
           </div>
           ${passwordResetBlock}
@@ -3527,8 +3530,9 @@ function bookingCard(b) {
       <img class="lc-img" src="${b.car_image || 'data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22/>'}" alt="">
       <div class="col" style="flex:1">
         <h3 class="lc-title">${b.car_name || 'Car'} ${posBadge}</h3>
-        <p class="lc-sub">${b.user_name || 'Customer'} · ${b.user_email || ''}</p>
+        <p class="lc-sub">${esc(b.user_name || 'Customer')} · ${esc(b.user_email || '')}</p>
         <p class="lc-hint">${pickup} → ${dropoff} · ${b.days || 0} days · ${created}</p>
+        ${b.drivers_license ? `<p class="lc-hint">🪪 License: ${esc(b.drivers_license)}${b.insurance_number ? ` · 🛡️ Own insurance: ${esc(b.insurance_number)}` : ''}</p>` : ''}
       </div>
       <div class="col" style="align-items:flex-end;gap:4px;flex:0 0 auto">
         <span class="pill ${statusClass}">${statusLabel}</span>

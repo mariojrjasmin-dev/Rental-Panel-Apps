@@ -55,6 +55,11 @@ export default function BookingScreen() {
   const [termsText, setTermsText] = useState('');
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [termsModalVisible, setTermsModalVisible] = useState(false);
+  // Driver details (license required; own-insurance number optional, US only)
+  const [licenseNumber, setLicenseNumber] = useState('');
+  const [insuranceNumber, setInsuranceNumber] = useState('');
+  const isUSPickup = ['usa', 'us', 'united states', 'united states of america'].includes(pickupCountry.trim().toLowerCase());
+  const licenseValid = licenseNumber.trim().length > 0;
   // Final confirmation modal — shown right before the booking is actually
   // submitted so the customer gets one explicit chance to review the
   // reservation summary (car, dates, locations, price, payment method).
@@ -440,8 +445,26 @@ export default function BookingScreen() {
     return () => ctrl.abort();
   }, [selectedPickup?.name, locMetaByName, countryByName]);
 
+  // Pre-fill the driver's license number saved on the customer's profile.
+  useEffect(() => {
+    (async () => {
+      try {
+        const token = await AsyncStorage.getItem('auth_token');
+        if (!token) return;
+        const r = await fetch(`${BACKEND_URL}/api/auth/me`, { headers: { Authorization: `Bearer ${token}` } });
+        if (!r.ok) return;
+        const me = await r.json();
+        if (me?.drivers_license) setLicenseNumber((prev) => prev || String(me.drivers_license));
+      } catch {}
+    })();
+  }, []);
+
   const handleBooking = async () => {
     if (!car) return;
+    if (!licenseValid) {
+      Alert.alert("Driver's license required", "Please enter your driver's license number.");
+      return;
+    }
     if (!termsAccepted) {
       Alert.alert('Terms required', 'Please review and accept the rental terms before confirming.');
       return;
@@ -484,6 +507,8 @@ export default function BookingScreen() {
           promo_code: appliedPromo?.code || null,
           refuel_opted_in: refuelOptedIn && refuelAmount > 0,
           terms_accepted: true,
+          drivers_license: licenseNumber.trim(),
+          insurance_number: isUSPickup ? (insuranceNumber.trim() || null) : null,
         }),
       });
 
@@ -539,7 +564,7 @@ export default function BookingScreen() {
         <View style={{ width: 44 }} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive">
         <View style={styles.carSummary}>
           <View style={{ flex: 1 }}>
             <Text style={styles.carName}>{car.name}</Text>
@@ -788,6 +813,38 @@ export default function BookingScreen() {
         </View>
 
         <View style={styles.section}>
+          <Text style={styles.sectionTitle}>🪪 Driver Details</Text>
+          <Text style={styles.fieldLabel}>Driver&apos;s license number *</Text>
+          <TextInput
+            testID="license-input"
+            style={styles.fieldInput}
+            value={licenseNumber}
+            onChangeText={setLicenseNumber}
+            placeholder="Enter your driver's license number"
+            placeholderTextColor="#999"
+            autoCapitalize="characters"
+            autoCorrect={false}
+            maxLength={50}
+          />
+          {isUSPickup && (
+            <>
+              <Text style={[styles.fieldLabel, { marginTop: 14 }]}>Your own insurance policy number (optional)</Text>
+              <TextInput
+                testID="insurance-input"
+                style={styles.fieldInput}
+                value={insuranceNumber}
+                onChangeText={setInsuranceNumber}
+                placeholder="Leave empty if you don't have one"
+                placeholderTextColor="#999"
+                autoCapitalize="characters"
+                autoCorrect={false}
+                maxLength={100}
+              />
+            </>
+          )}
+        </View>
+
+        <View style={styles.section}>
           <Text style={styles.sectionTitle}>🛡️ Insurance</Text>
           <View style={insuranceIncluded ? styles.insuranceIncluded : styles.insuranceNotIncluded}>
             <Ionicons
@@ -993,29 +1050,31 @@ export default function BookingScreen() {
               style={styles.termsLink}
               onPress={(e: any) => { e?.stopPropagation && e.stopPropagation(); setTermsModalVisible(true); }}
             >
-              Rental Terms &amp; Conditions
+              Rental Contract (Terms &amp; Conditions)
             </Text>
           </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
           testID="confirm-booking-btn"
-          style={[styles.confirmBtn, (!termsAccepted || booking) && styles.confirmBtnDisabled]}
+          style={[styles.confirmBtn, (!termsAccepted || !licenseValid || booking) && styles.confirmBtnDisabled]}
           onPress={() => {
             // Show the review modal first. The actual booking submission runs
             // only after the customer taps "Confirm & Book" inside the modal.
-            if (!termsAccepted || booking) return;
+            if (!termsAccepted || !licenseValid || booking) return;
             setConfirmModalVisible(true);
           }}
-          disabled={booking || !termsAccepted}
+          disabled={booking || !termsAccepted || !licenseValid}
           activeOpacity={0.7}
         >
           {booking ? (
             <ActivityIndicator color="#FFF" />
           ) : (
             <Text style={styles.confirmBtnText}>
-              {!termsAccepted
-                ? 'Accept Terms to Continue'
+              {!licenseValid
+                ? "Enter Driver's License"
+                : !termsAccepted
+                ? 'Accept Contract to Continue'
                 : (paymentMethod === 'stripe' ? `${tr('pay')} $${grandTotal}` : tr('confirmBooking'))}
             </Text>
           )}
@@ -1206,6 +1265,8 @@ const styles = StyleSheet.create({
   priceTag: { fontSize: 22, fontWeight: '900', color: '#FF3B30' },
   priceUnit: { fontSize: 13, fontWeight: '400', color: '#999' },
   section: { marginBottom: 24 },
+  fieldLabel: { fontSize: 13, fontWeight: '700', color: '#333', marginBottom: 6 },
+  fieldInput: { backgroundColor: '#F5F5F5', borderRadius: 12, borderWidth: 1, borderColor: '#E5E5E5', paddingHorizontal: 14, paddingVertical: 12, fontSize: 15, fontWeight: '600', color: '#0A0A0A', minHeight: 48 },
   sectionTitle: { fontSize: 16, fontWeight: '800', color: '#0A0A0A', marginBottom: 12, textTransform: 'uppercase', letterSpacing: 1 },
   minDaysBanner: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#FFF8E5', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, marginBottom: 12 },
   minDaysText: { fontSize: 13, color: '#8a6500', fontWeight: '600' },

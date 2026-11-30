@@ -1,0 +1,41 @@
+{
+  "summary": "Retested the iteration-10 fixes plus a light regression. Backend: 6/7 pytest pass. (1) The DR pickup insurance_number is stored as null (both the POST response and GET), and the US pickup keeps it. (2) A booking with an invalid promo code returns 400 'Invalid promo code' and the profile drivers_license is unchanged. terms_accepted=false also leaves it unchanged. (3) GET /api/bookings/{id} returns 404 for a freshly registered throwaway customer, and 200 for the owner and for admin. The throwaway account was deleted through DELETE /api/auth/account. The 1 failure was a new edge case: GET /api/bookings/not-a-valid-id returns 500 instead of 400/404. Admin XSS: I created a US booking with drivers_license '<b id=xsstest>' and insurance '<img src=x id=xssins onerror=...>'. The admin bookings list shows both literally ('🪪 License: <b id=xsstest> · 🛡️ Own insurance: <img ...>'). There are 0 #xsstest and 0 #xssins elements, window.__xss is not set, and there are no JS errors. Admin login works. The customer detail modal escapes correctly. I verified this by intercepting the response to inject the payload, because of the bug below. NEW bug: GET /api/admin/customers/{id} does not return drivers_license, so the modal's 'Driver's license' line always shows '—', even for customers who have a license saved. Frontend regression (390x844): license-input is present and pre-filled from the profile. confirm-booking-btn reads \"Enter Driver's License\" (disabled), then 'Accept Contract to Continue', then 'Confirm Booking' (enabled) after terms-toggle. insurance-input is visible for JFK (USA) and hidden for Santo Domingo (DR). There were no page errors. booking.tsx ScrollView now has keyboardShouldPersistTaps='handled' and automaticallyAdjustKeyboardInsets. Deprecated packages detected: none. SafeAreaView issues detected: none.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/admin/customers/{id} (server.py:6450-6462)", "issue": "The response has no drivers_license field, so the admin customer modal (admin_panel.html:3366) always shows 'Driver's license: —'. Add \"drivers_license\": u.get(\"drivers_license\") or \"\" to the returned dict. The list endpoint at server.py:6384 already includes it."},
+      {"endpoint": "GET /api/bookings/{id} (server.py:2617)", "issue": "ObjectId(booking_id) is not guarded, so an invalid id returns 500 instead of 404/400. Wrap it in try/except or use ObjectId.is_valid. The same pattern probably exists in the cancel and receipt endpoints."},
+      {"endpoint": "POST /api/bookings (server.py:2509)", "issue": "promo_codes.used_count is incremented before insert_one. If the insert fails, the usage count is inflated. Minor, and it already existed."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Admin panel > Customers > customer detail modal", "issue": "The Driver's license line always shows '—' because the backend omits the field. The escaping itself works.", "affected_testIDs": []}
+    ],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iter11_booking_fixes.py",
+    "/app/test_reports/pytest/pytest_iter11.xml"
+  ],
+  "action_items": [
+    "server.py admin_customer_detail (~line 6450): add drivers_license to the response dict so the admin modal shows the customer's license.",
+    "server.py get_booking (~line 2617): validate booking_id with ObjectId.is_valid and return 404 instead of crashing with 500. Apply the same to the other /bookings/{id}/* endpoints."
+  ],
+  "critical_code_review_comments": [
+    "esc() at admin_panel.html:528 covers & < > \" ' and backtick. It is applied to the license, insurance, user_name and user_email in renderBooking (3533-3535) and to the modal license/insurance (3366-3367). Good.",
+    "Server insurance rule (server.py:2483-2485) is case-insensitive and accepts usa/us/united states/united states of america. If the pickup location cannot be resolved, pickup_country is empty and insurance is dropped. That is a safe default.",
+    "The profile license update was moved after insert_one (server.py:2570-2574). Verified.",
+    "The ownership check also allows a match by email when user_id differs. This is acceptable for legacy or Google-merged accounts.",
+    "server.py is 6866 lines and admin_panel.html is 4241 lines, far above the 700-line guideline (already existed)."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter11_booking_fixes.py (new)"],
+  "success_rate": {"backend": "86% (6/7; the one failure is a new edge case: invalid id returns 500)", "frontend": "100% of requested regression flows; admin XSS fix verified"},
+  "seed_data_creation": "Created bookings 6b0da697e44b13517fd922db (DR) and 6b0da698e44b13517fd922dc (US), both force-cancelled by pytest teardown. Created XSS probe booking 6b0da6a4e44b13517fd922e0, which was force-cancelled and had its drivers_license/insurance changed in the DB to TEST_X/TEST_INS_X. The throwaway user test_<hex>@example.com was created and then deleted through DELETE /api/auth/account. The reviewer's profile drivers_license was reset to DL-TEST-123 in the DB.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: EXPO_PUBLIC_BACKEND_URL=https://rental-routes.preview.emergentagent.com pytest backend/tests/test_iter11_booking_fixes.py -v. There is no profile endpoint for drivers_license; it only changes through a successful booking, so reset it in the DB (users.drivers_license = 'DL-TEST-123'). The reviewer user id is 6a1a323187c79e59210367ea. Admin panel: /api/admin-panel, #email/#pass, doLogin(), navigate('bookings','showBookings'), viewCustomer(id).",
+  "rca_of_issue": "Empty modal license: admin_customer_detail builds an explicit response dict and never added drivers_license when the field was introduced in iteration 10. The frontend reads d.drivers_license, which is always undefined, so it shows '—'."
+}

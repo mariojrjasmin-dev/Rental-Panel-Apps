@@ -76,3 +76,8 @@ A modern car rental mobile app built with Expo React Native and FastAPI, allowin
 ## Update (Jun 2026)
 - Added vehicle categories: Standard SUV, Full Size, 7 Seats, Minivan (admin panel, mobile admin, home filters)
 - T&C acceptance before booking: already enforced in booking screen (checkbox + modal) and backend (/api/bookings returns 400 if terms_accepted=false)
+
+## Update (Nov 2026)
+- Upgraded to Expo SDK 58 (RN 0.88): @react-native-vector-icons/ionicons, expo-router/js-tabs, +html.tsx uses useServerDocumentContext
+- Booking: required driver's license number (saved to profile, pre-filled), optional own-insurance number for USA pickups only, terms relabeled 'Rental Contract (Terms & Conditions)'
+- Admin panel: license/insurance shown on bookings; esc() HTML escaping; GET /api/bookings/{id} owner/admin only

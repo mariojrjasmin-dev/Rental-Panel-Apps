@@ -694,6 +694,8 @@ class BookingCreate(BaseModel):
     promo_code: Optional[str] = None
     refuel_opted_in: bool = False
     terms_accepted: bool = False
+    drivers_license: Optional[str] = None
+    insurance_number: Optional[str] = None
 
 
 # ==================== PROMO CODES ====================
@@ -2474,6 +2476,14 @@ async def create_booking(booking: BookingCreate, request: Request):
             detail="You must accept the Rental Terms & Conditions to complete this booking.",
         )
 
+    # ---- Mandatory: driver's license number ----
+    drivers_license = (booking.drivers_license or "").strip()
+    if not drivers_license:
+        raise HTTPException(status_code=400, detail="Driver's license number is required to complete this booking.")
+    insurance_number = (booking.insurance_number or "").strip()[:100] or None
+    if (pickup_country or "").strip().lower() not in ("usa", "us", "united states", "united states of america"):
+        insurance_number = None
+
     # ---- Pre-paid refuel option (flat fee per booking, applied before tax) ----
     pickup_loc_for_refuel = await db.locations.find_one(
         {"name": {"$regex": f"^{__import__('re').escape(pickup_loc_name)}$", "$options": "i"}},
@@ -2537,6 +2547,8 @@ async def create_booking(booking: BookingCreate, request: Request):
         "refuel_amount": refuel_charge,
         "refuel_opted_in": bool(booking.refuel_opted_in and refuel_charge > 0),
         "terms_accepted_at": datetime.now(timezone.utc),
+        "drivers_license": drivers_license[:50],
+        "insurance_number": insurance_number,
         "tax_rate": tax_rate,
         "tax_amount": tax_amount,
         "total_price": total,
@@ -2554,6 +2566,12 @@ async def create_booking(booking: BookingCreate, request: Request):
     result = await db.bookings.insert_one(booking_doc)
     booking_doc["id"] = str(result.inserted_id)
     del booking_doc["_id"]
+
+    # Save the license on the customer's profile (pre-filled next time)
+    if drivers_license != (user.get("drivers_license") or ""):
+        _uid = str(user_id or "")
+        _q = {"_id": ObjectId(_uid)} if ObjectId.is_valid(_uid) else {"email": user.get("email")}
+        await db.users.update_one(_q, {"$set": {"drivers_license": drivers_license[:50]}})
 
     # Push notifications (fire-and-forget; never blocks the response)
     try:
@@ -2596,9 +2614,16 @@ async def get_bookings(request: Request):
 @api_router.get("/bookings/{booking_id}")
 async def get_booking(booking_id: str, request: Request):
     user = await get_authenticated_user(request)
+    if not ObjectId.is_valid(booking_id):
+        raise HTTPException(status_code=404, detail="Booking not found")
     booking = await db.bookings.find_one({"_id": ObjectId(booking_id)})
     if not booking:
         raise HTTPException(status_code=404, detail="Booking not found")
+    if user.get("role") != "admin":
+        owner_ok = str(booking.get("user_id") or "") == str(user.get("_id") or user.get("id") or user.get("user_id") or "") \
+            or ((booking.get("user_email") or "").lower().strip() == (user.get("email") or "").lower().strip() and user.get("email"))
+        if not owner_ok:
+            raise HTTPException(status_code=404, detail="Booking not found")
     booking = await _auto_heal_booking_tax(booking)
     return serialize_booking(booking)
 
@@ -6429,6 +6454,7 @@ async def admin_customer_detail(customer_id: str, request: Request):
         "name": u.get("name") or "",
         "email": u.get("email") or "",
         "phone": u.get("phone") or "",
+        "drivers_license": u.get("drivers_license") or "",
         "role": u.get("role") or "user",
         "created_at": created_at.isoformat() if isinstance(created_at, datetime) else None,
         "terms_accepted_at": terms_at.isoformat() if isinstance(terms_at, datetime) else None,
