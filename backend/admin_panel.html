@@ -3364,6 +3364,7 @@ async function viewCustomer(id) {
           <div class="callout callout-info" style="margin-bottom:18px;flex-direction:column;align-items:stretch;gap:6px;font-size:13px;color:var(--text)">
             <div><strong class="t-strong">Terms accepted:</strong> <span class="t-muted">${d.terms_accepted_at ? new Date(d.terms_accepted_at).toLocaleString() : '—'}</span></div>
             <div><strong class="t-strong">Driver's license:</strong> <span class="t-muted">${esc(d.drivers_license || '—')}</span></div>
+            ${(d.license_photo_sides || []).length ? `<div style="display:flex;gap:8px;margin-top:6px">${d.license_photo_sides.map(s => `<a href="${API}/users/${esc(d.id)}/license-photo/${s}?token=${encodeURIComponent(token)}" target="_blank" title="License ${s}"><img src="${API}/users/${esc(d.id)}/license-photo/${s}?token=${encodeURIComponent(token)}" alt="License ${s}" style="width:140px;height:90px;object-fit:cover;border-radius:8px;border:1px solid #ddd"></a>`).join('')}</div>` : `<div class="t-muted" style="font-size:12px">No license photos uploaded</div>`}
             ${d.insurance_number ? `<div><strong class="t-strong">Own insurance #:</strong> <span class="t-muted">${esc(d.insurance_number)}</span></div>` : ''}
             <div><strong class="t-strong">Account type:</strong> ${accountTypeLine}</div>
           </div>
@@ -3532,7 +3533,7 @@ function bookingCard(b) {
         <h3 class="lc-title">${b.car_name || 'Car'} ${posBadge}</h3>
         <p class="lc-sub">${esc(b.user_name || 'Customer')} · ${esc(b.user_email || '')}</p>
         <p class="lc-hint">${pickup} → ${dropoff} · ${b.days || 0} days · ${created}</p>
-        ${b.drivers_license ? `<p class="lc-hint">🪪 License: ${esc(b.drivers_license)}${b.insurance_number ? ` · 🛡️ Own insurance: ${esc(b.insurance_number)}` : ''}</p>` : ''}
+        ${b.drivers_license ? `<p class="lc-hint">🪪 License: ${esc(b.drivers_license)}${b.insurance_number ? ` · 🛡️ Own insurance: ${esc(b.insurance_number)}` : ''}${b.user_id && b.user_has_license_photos ? ` · <a href="${API}/users/${esc(b.user_id)}/license-photo/front?token=${encodeURIComponent(token)}" target="_blank">Front photo</a> · <a href="${API}/users/${esc(b.user_id)}/license-photo/back?token=${encodeURIComponent(token)}" target="_blank">Back photo</a>` : ''}</p>` : ''}
       </div>
       <div class="col" style="align-items:flex-end;gap:4px;flex:0 0 auto">
         <span class="pill ${statusClass}">${statusLabel}</span>

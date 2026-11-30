@@ -2480,6 +2480,8 @@ async def create_booking(booking: BookingCreate, request: Request):
     drivers_license = (booking.drivers_license or "").strip()
     if not drivers_license:
         raise HTTPException(status_code=400, detail="Driver's license number is required to complete this booking.")
+    if not has_license_photos(user):
+        raise HTTPException(status_code=400, detail="Please upload photos of the front and back of your driver's license to complete this booking.")
     insurance_number = (booking.insurance_number or "").strip()[:100] or None
     if (pickup_country or "").strip().lower() not in ("usa", "us", "united states", "united states of america"):
         insurance_number = None
@@ -3406,7 +3408,15 @@ async def admin_list_bookings(request: Request, status: Optional[str] = None, q:
             {"car_name": {"$regex": q, "$options": "i"}},
         ]
     bookings = await db.bookings.find(query).sort("created_at", -1).to_list(500)
-    return [serialize_booking(b) for b in bookings]
+    out = [serialize_booking(b) for b in bookings]
+    uids = list({ObjectId(b["user_id"]) for b in out if ObjectId.is_valid(str(b.get("user_id") or ""))})
+    with_photos = set()
+    if uids:
+        async for u in db.users.find({"_id": {"$in": uids}, "license_photos.front.path": {"$exists": True}, "license_photos.back.path": {"$exists": True}}, {"_id": 1}):
+            with_photos.add(str(u["_id"]))
+    for b in out:
+        b["user_has_license_photos"] = str(b.get("user_id") or "") in with_photos
+    return out
 
 
 class BookingStatusUpdate(BaseModel):
@@ -5952,6 +5962,10 @@ async def seed_data():
 
 @app.on_event("startup")
 async def startup():
+    try:
+        await run_in_threadpool(init_storage)
+    except Exception as e:
+        logger.warning(f"Object storage init failed (will retry on first upload): {e}")
     await seed_data()
     await migrate_legacy_admins_to_rbac()
     # Kick off background payment-reminder loop. It runs in-process and survives
@@ -6334,6 +6348,124 @@ async def legal_privacy_html():
     return HTMLResponse(content=html, headers={"Cache-Control": "public, max-age=300"})
 
 
+# ==================== DRIVER'S LICENSE PHOTOS (Emergent Object Storage) ====================
+import requests as _requests
+from starlette.concurrency import run_in_threadpool
+
+STORAGE_BASE = (os.environ.get("INTEGRATION_PROXY_URL") or "").strip() or "https://integrations.emergentagent.com"
+STORAGE_URL = STORAGE_BASE.rstrip("/") + "/objstore/api/v1/storage"
+STORAGE_APP_NAME = "dams-car-rental"
+_storage_key = None
+LICENSE_SIDES = ("front", "back")
+LICENSE_MAX_BYTES = 10 * 1024 * 1024
+LICENSE_TYPES = {"image/jpeg": "jpg", "image/jpg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic", "image/heif": "heif"}
+
+
+def init_storage():
+    global _storage_key
+    if _storage_key:
+        return _storage_key
+    resp = _requests.post(f"{STORAGE_URL}/init", json={"emergent_key": os.environ.get("EMERGENT_LLM_KEY")}, timeout=30)
+    resp.raise_for_status()
+    _storage_key = resp.json()["storage_key"]
+    return _storage_key
+
+
+def _storage_call(method: str, path: str, **kw):
+    global _storage_key
+    for attempt in range(2):
+        key = init_storage()
+        headers = {"X-Storage-Key": key, **kw.pop("headers", {})}
+        resp = _requests.request(method, f"{STORAGE_URL}/objects/{path}", headers=headers, timeout=120, **kw)
+        if resp.status_code == 503 and attempt == 0:
+            _storage_key = None  # stale key -> re-init once
+            continue
+        return resp
+    return resp
+
+
+def has_license_photos(user: dict) -> bool:
+    lp = user.get("license_photos") or {}
+    return all((lp.get(s) or {}).get("path") for s in LICENSE_SIDES)
+
+
+async def _user_from_header_or_query(request: Request, token: Optional[str]) -> dict:
+    if token and not request.headers.get("Authorization"):
+        scope = dict(request.scope)
+        scope["headers"] = [(b"authorization", f"Bearer {token}".encode())]
+        return await get_authenticated_user(Request(scope))
+    return await get_authenticated_user(request)
+
+
+def _user_query(user: dict) -> dict:
+    uid = str(user.get("_id") or user.get("id") or user.get("user_id") or "")
+    return {"_id": ObjectId(uid)} if ObjectId.is_valid(uid) else {"email": user.get("email")}
+
+
+@api_router.post("/users/me/license-photo/{side}")
+async def upload_license_photo(side: str, request: Request, file: UploadFile = File(...)):
+    user = await get_authenticated_user(request)
+    if side not in LICENSE_SIDES:
+        raise HTTPException(status_code=400, detail="Side must be 'front' or 'back'.")
+    ctype = (file.content_type or "").lower()
+    if ctype not in LICENSE_TYPES:
+        raise HTTPException(status_code=400, detail="Please upload a photo (JPG, PNG, WEBP or HEIC).")
+    data = await file.read()
+    if not data:
+        raise HTTPException(status_code=400, detail="The photo is empty.")
+    if len(data) > LICENSE_MAX_BYTES:
+        raise HTTPException(status_code=400, detail="Photo is too large (max 10 MB).")
+    head = data[:16]
+    is_image = (head.startswith(b"\xff\xd8\xff") or head.startswith(b"\x89PNG")
+                or (head[:4] == b"RIFF" and head[8:12] == b"WEBP") or head[4:8] == b"ftyp")
+    if not is_image:
+        raise HTTPException(status_code=400, detail="Please upload a photo (JPG, PNG, WEBP or HEIC).")
+    uid = str(user.get("_id") or user.get("id") or user.get("user_id") or "anon")
+    path = f"{STORAGE_APP_NAME}/licenses/{uid}/{side}-{uuid.uuid4().hex}.{LICENSE_TYPES[ctype]}"
+    try:
+        resp = await run_in_threadpool(_storage_call, "PUT", path, data=data, headers={"Content-Type": ctype})
+    except Exception as e:
+        logger.error(f"License upload failed: {e}")
+        raise HTTPException(status_code=503, detail="Upload service unavailable. Please try again.")
+    if resp.status_code == 402:
+        raise HTTPException(status_code=503, detail="Uploads are temporarily unavailable. Please try again later.")
+    if resp.status_code >= 400:
+        logger.error(f"License upload storage error {resp.status_code}: {resp.text[:200]}")
+        raise HTTPException(status_code=503, detail="Upload failed. Please try again.")
+    stored_path = resp.json().get("path", path)
+    now = datetime.now(timezone.utc)
+    await db.users.update_one(_user_query(user), {"$set": {
+        f"license_photos.{side}": {"path": stored_path, "content_type": ctype, "size": len(data), "uploaded_at": now},
+    }})
+    return {"side": side, "uploaded_at": now.isoformat()}
+
+
+@api_router.get("/users/{user_id}/license-photo/{side}")
+async def get_license_photo(user_id: str, side: str, request: Request, token: Optional[str] = None):
+    user = await _user_from_header_or_query(request, token)
+    if side not in LICENSE_SIDES:
+        raise HTTPException(status_code=404, detail="Not found")
+    if user_id == "me":
+        owner = await db.users.find_one(_user_query(user))
+    else:
+        is_self = user_id == str(user.get("_id") or user.get("id") or "")
+        if not is_self and not (user.get("role") == "admin" and (has_permission(user, "customers.view") or has_permission(user, "bookings.view"))):
+            raise HTTPException(status_code=404, detail="Not found")
+        owner = await db.users.find_one({"_id": ObjectId(user_id)}) if ObjectId.is_valid(user_id) else None
+    entry = ((owner or {}).get("license_photos") or {}).get(side) or {}
+    if not entry.get("path"):
+        raise HTTPException(status_code=404, detail="No photo uploaded")
+    try:
+        resp = await run_in_threadpool(_storage_call, "GET", entry["path"])
+    except Exception as e:
+        logger.error(f"License fetch failed: {e}")
+        raise HTTPException(status_code=503, detail="Could not load photo")
+    if resp.status_code >= 400:
+        raise HTTPException(status_code=503, detail="Could not load photo")
+    return Response(content=resp.content, media_type=entry.get("content_type") or "image/jpeg",
+                    headers={"Cache-Control": "private, max-age=3600"})
+
+
 app.include_router(api_router)
 
 
@@ -6455,6 +6587,7 @@ async def admin_customer_detail(customer_id: str, request: Request):
         "email": u.get("email") or "",
         "phone": u.get("phone") or "",
         "drivers_license": u.get("drivers_license") or "",
+        "license_photo_sides": [s for s in ("front", "back") if ((u.get("license_photos") or {}).get(s) or {}).get("path")],
         "role": u.get("role") or "user",
         "created_at": created_at.isoformat() if isinstance(created_at, datetime) else None,
         "terms_accepted_at": terms_at.isoformat() if isinstance(terms_at, datetime) else None,

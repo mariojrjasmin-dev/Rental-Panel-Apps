@@ -81,3 +81,4 @@ A modern car rental mobile app built with Expo React Native and FastAPI, allowin
 - Upgraded to Expo SDK 58 (RN 0.88): @react-native-vector-icons/ionicons, expo-router/js-tabs, +html.tsx uses useServerDocumentContext
 - Booking: required driver's license number (saved to profile, pre-filled), optional own-insurance number for USA pickups only, terms relabeled 'Rental Contract (Terms & Conditions)'
 - Admin panel: license/insurance shown on bookings; esc() HTML escaping; GET /api/bookings/{id} owner/admin only
+- License photo upload (front+back) via Emergent Object Storage: POST /api/users/me/license-photo/{side}, GET /api/users/{id|me}/license-photo/{side}?token= (owner/admin). Required before booking (backend 400). Uploader in booking screen + profile; admin panel shows photos in customer modal + links on bookings.

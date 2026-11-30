@@ -6,6 +6,7 @@ import Ionicons from "@react-native-vector-icons/ionicons";
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomTabBarHeightContext } from 'expo-router/js-tabs';
 import { useAuth } from '../_layout';
+import LicensePhotoUploader from '../../components/LicensePhotoUploader';
 import { t } from '../../src/i18n';
 import { isBiometricAvailable, isBiometricEnabled, disableBiometricLogin, enableBiometricLogin, type BiometricCheck } from '../../src/biometric';
 import { BACKEND_URL } from '../../src/config';
@@ -268,6 +269,12 @@ export default function ProfileScreen() {
               <Text style={styles.adminText}>Admin</Text>
             </View>
           )}
+        </View>
+
+        {/* Driver's license photos (required before the first booking) */}
+        <View style={[styles.langCard, { backgroundColor: colors.bgElevated }]}>
+          <Text style={[styles.langLabel, { color: colors.textMuted }]}>🪪 Driver&apos;s License</Text>
+          <LicensePhotoUploader />
         </View>
 
         {/* Language toggle */}

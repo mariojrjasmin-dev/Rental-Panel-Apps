@@ -5,6 +5,7 @@ import Ionicons from "@react-native-vector-icons/ionicons";
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import DatePickerField from '../components/DatePickerField';
+import LicensePhotoUploader from '../components/LicensePhotoUploader';
 import { t as tr } from '../src/i18n';
 import { useTheme } from '../src/theme';
 import { taxLabel } from '../src/tax';
@@ -59,7 +60,8 @@ export default function BookingScreen() {
   const [licenseNumber, setLicenseNumber] = useState('');
   const [insuranceNumber, setInsuranceNumber] = useState('');
   const isUSPickup = ['usa', 'us', 'united states', 'united states of america'].includes(pickupCountry.trim().toLowerCase());
-  const licenseValid = licenseNumber.trim().length > 0;
+  const [licensePhotosOk, setLicensePhotosOk] = useState(false);
+  const licenseValid = licenseNumber.trim().length > 0 && licensePhotosOk;
   // Final confirmation modal — shown right before the booking is actually
   // submitted so the customer gets one explicit chance to review the
   // reservation summary (car, dates, locations, price, payment method).
@@ -462,7 +464,7 @@ export default function BookingScreen() {
   const handleBooking = async () => {
     if (!car) return;
     if (!licenseValid) {
-      Alert.alert("Driver's license required", "Please enter your driver's license number.");
+      Alert.alert("Driver's license required", "Please enter your driver's license number and upload photos of the front and back.");
       return;
     }
     if (!termsAccepted) {
@@ -826,6 +828,8 @@ export default function BookingScreen() {
             autoCorrect={false}
             maxLength={50}
           />
+          <Text style={[styles.fieldLabel, { marginTop: 14 }]}>Driver&apos;s license photos *</Text>
+          <LicensePhotoUploader onStatusChange={setLicensePhotosOk} />
           {isUSPickup && (
             <>
               <Text style={[styles.fieldLabel, { marginTop: 14 }]}>Your own insurance policy number (optional)</Text>
@@ -1071,8 +1075,10 @@ export default function BookingScreen() {
             <ActivityIndicator color="#FFF" />
           ) : (
             <Text style={styles.confirmBtnText}>
-              {!licenseValid
+              {!licenseNumber.trim()
                 ? "Enter Driver's License"
+                : !licensePhotosOk
+                ? 'Upload License Photos'
                 : !termsAccepted
                 ? 'Accept Contract to Continue'
                 : (paymentMethod === 'stripe' ? `${tr('pay')} $${grandTotal}` : tr('confirmBooking'))}

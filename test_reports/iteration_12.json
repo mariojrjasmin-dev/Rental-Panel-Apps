@@ -1,0 +1,40 @@
+{
+  "summary": "Driver's license photo feature (Emergent Object Storage) tested end-to-end. Backend: 18/18 pytest pass (upload validation for side/type/empty/missing field/>10MB, Bearer + ?token= access, owner/admin 200, other customer 404, no auth / bad token 401, missing side 404, booking gate 400 with no photos and front-only, booking OK with both, replace works, reviewer booking reuses stored photos, admin customer detail license_photo_sides). Frontend (390x844 web): reviewer booking screen shows uploader with front/back previews (images load, naturalWidth 512), 'Replace' buttons 44px tall, camera buttons hidden on web; fresh user sees empty tiles and disabled 'Upload License Photos' confirm button; uploading via web file chooser works for both sides -> previews render, hint turns green, button advances to 'Accept Contract to Continue'; Profile tab shows the Driver's License card with previews. Admin panel: customer modal shows both thumbnails; bookings list shows Front/Back photo links (200). One minor bug: photo links are also shown for bookings whose owner account was deleted (user_id '[deleted]') and return 404. No deprecated Expo packages detected; no SafeAreaView issues detected.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/users/{user_id}/license-photo/{side}", "issue": "Admin access checks role=='admin' only, not an RBAC permission. A restricted admin (e.g. one with only cars.view) can still view any customer's license photos. Gate on customers.view or bookings.view via has_permission(). server.py ~6437"},
+      {"endpoint": "POST /api/users/me/license-photo/{side}", "issue": "The file type comes only from the client's Content-Type header. A text body sent as image/png is accepted and stored. Consider a magic-byte check (JPEG FFD8, PNG 89504E47, RIFF/WEBP, ftypheic)."},
+      {"endpoint": "DELETE /api/auth/account", "issue": "Deleting an account returns files_deleted 0. License photos (PII) stay in object storage with no reference. This is a known storage limitation, but it should be noted in the privacy policy or tracked."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "admin_panel.html bookings list", "issue": "Front photo / Back photo links show for any booking with drivers_license and a user_id, including anonymized bookings (user_id '[deleted]') and users who never uploaded photos. Clicking them returns a raw 404 JSON. Hide the links when user_id == '[deleted]', or include license_photo_sides in the bookings payload. admin_panel.html:3536", "testID": "n/a", "priority": "LOW"},
+      {"component": "LicensePhotoUploader (profile tab)", "issue": "Status loads once on mount. Profile is a tab that stays mounted, so photos uploaded later on the booking screen won't show on Profile until the app reloads. Reload with useFocusEffect. Found by code review, not reproduced. components/LicensePhotoUploader.tsx:42", "testID": "license-photo-uploader", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_license_photos.py", "/app/test_reports/pytest/pytest_iter12.xml"],
+  "action_items": [
+    "admin_panel.html:3536 - hide the Front/Back photo links for '[deleted]' users or users without photos.",
+    "server.py get_license_photo - require has_permission(user,'customers.view') or 'bookings.view' for non-self access instead of role=='admin' only.",
+    "Optional: check magic bytes on license uploads.",
+    "Optional: LicensePhotoUploader - reload on screen focus (useFocusEffect) so the Profile tab stays in sync.",
+    "Optional: JWTs in ?token= URLs (admin panel target=_blank links, image src) end up in browser history and proxy logs. Consider short-lived signed photo URLs."
+  ],
+  "critical_code_review_comments": [
+    "booking.tsx (1389 lines) and server.py (6988 lines) are far over the 700-line guideline.",
+    "/api/auth/me returns license_photos including internal storage paths. These are harmless without the storage key, but they don't need to be exposed. Returning sides plus uploaded_at would be enough.",
+    "app.json has camera/photo usage descriptions and the expo-image-picker plugin configured correctly."
+  ],
+  "updated_files": ["/app/backend/tests/test_license_photos.py"],
+  "success_rate": {"backend": "100% (18/18)", "frontend": "~95% (all requested flows pass; 1 minor admin panel link bug)"},
+  "seed_data_creation": "3 TEST_ throwaway accounts were created and deleted (2 via pytest, 1 via UI test). 3 test bookings were created and force-cancelled (one anonymized as '[deleted]' after its account was deleted). Tiny 70-byte PNG uploads were left in object storage (no delete API). The reviewer's license stayed DL-TEST-123 and the reviewer's photos were not replaced.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: EXPO_PUBLIC_BACKEND_URL=<url> pytest backend/tests/test_license_photos.py. The web upload test works with page.expect_file_chooser() around a click on [data-testid=license-{side}-upload], then fc.set_files({name,mimeType,buffer}). Admin panel login uses #email / #pass; open the modal with viewCustomer(id) and the bookings list with navigate('bookings','showBookings').",
+  "rca_of_issue": "Admin photo links 404: the admin panel builds the links from b.user_id and b.drivers_license only. Anonymized bookings have user_id='[deleted]', and older bookings may belong to users with no photos. The panel has no per-booking flag for whether photos exist."
+}
