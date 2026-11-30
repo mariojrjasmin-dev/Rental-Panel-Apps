@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator, TouchableOpacity, Image, Platform, Alert, Linking, Modal } from 'react-native';
 import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from "@react-native-vector-icons/ionicons";
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { File, Paths } from 'expo-file-system';
@@ -164,7 +164,7 @@ export default function ReceiptScreen() {
         const file = new File(Paths.cache, fileName);
         try { if (file.exists) file.delete(); } catch {}
         file.create();
-        file.write(bytes);
+        await file.write(bytes);
 
         if (await Sharing.isAvailableAsync()) {
           await Sharing.shareAsync(file.uri, {

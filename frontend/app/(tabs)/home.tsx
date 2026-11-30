@@ -1,13 +1,13 @@
 import { useState, useEffect, useCallback, useContext } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, FlatList, Image, ActivityIndicator, RefreshControl, ScrollView } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from "@react-native-vector-icons/ionicons";
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../_layout';
 import StarRating from '../../components/StarRating';
 import LegalLinks from '../../components/LegalLinks';
 import BrandLogo from '../../components/BrandLogo';
-import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
+import { BottomTabBarHeightContext } from 'expo-router/js-tabs';
 import { t as tr } from '../../src/i18n';
 import { useTheme } from '../../src/theme';
 
